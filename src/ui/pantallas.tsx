@@ -1,0 +1,398 @@
+import { useState } from 'react'
+import { useDatos } from '../data/useDatos'
+import {
+  esVencida,
+  estaAbierta,
+  faltantes,
+  fechaCorta,
+  fechaLarga,
+  lunesDe,
+  nombreNoche,
+  porFecha,
+  propuestasPendientes,
+  proximasNoches,
+  repasoReunion,
+  resumenSemana,
+  reunionAbierta,
+  situacionNoche,
+  sumarDias,
+  type SituacionNoche,
+} from '../domain/reglas'
+import { AREAS, FORMATOS, type Noche } from '../domain/types'
+import { FilaPropuesta, FilaTarea, Inicial, NuevaTarea, Seccion, Vacio, ir } from './comunes'
+
+const SITUACION: Record<SituacionNoche, string> = {
+  lista: 'Lista',
+  faltan: 'Faltan cosas',
+  sin_programa: 'Sin programa',
+  realizada: 'Realizada',
+  cancelada: 'Cancelada',
+}
+
+export function FilaNoche({ n }: { n: Noche }) {
+  const { datos, hoy } = useDatos()
+  const sit = situacionNoche(n, datos.tareas, hoy)
+  const falta = sit === 'faltan' ? faltantes(n, datos.tareas, hoy) : []
+  const dias = Math.round((Date.parse(n.dia) - Date.parse(hoy)) / 86400000)
+  return (
+    <li>
+      <button className={`noche ${sit}`} onClick={() => ir(`/fecha/${n.id}`)}>
+        <span className="noche-dia">
+          <b>{fechaCorta(n.dia)}</b>
+          <small>{dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : dias > 0 ? `en ${dias} días` : ''}</small>
+        </span>
+        <span className="noche-info">
+          <span className={`estado ${sit}`}>{SITUACION[sit]}</span>
+          <span className="noche-nombre">{nombreNoche(n)}</span>
+          <small>
+            {n.formato ? FORMATOS[n.formato] : 'Formato a definir'}
+            {falta.length > 0 && ` · falta ${falta.join(', ')}`}
+          </small>
+        </span>
+        <span className="flecha" aria-hidden>›</span>
+      </button>
+    </li>
+  )
+}
+
+export function Inicio() {
+  const { datos, yo, hoy } = useDatos()
+  const semana = resumenSemana(datos, hoy)
+  const lunes = lunesDe(hoy)
+  const noches = proximasNoches(datos, hoy, 21)
+  const sinPrograma = noches.filter((n) => situacionNoche(n, datos.tareas, hoy) === 'sin_programa').length
+  const vencidas = datos.tareas.filter((t) => esVencida(t, hoy)).length
+  const mias = datos.tareas.filter((t) => t.responsableId === yo?.id && estaAbierta(t)).sort(porFecha)
+  const paraAceptar = mias.filter((t) => t.estado === 'propuesta')
+  const escuchado = propuestasPendientes(datos)
+
+  return (
+    <>
+      <header className="portada">
+        <p className="sobre">Semana del {fechaCorta(lunes)} al {fechaCorta(sumarDias(lunes, 6))}</p>
+        <h1>Hola, {yo?.nombre}.</h1>
+        <p className="bajada">
+          {vencidas === 0 && sinPrograma === 0 && 'Todo al día: ninguna tarea vencida y las próximas fechas tienen programa.'}
+          {vencidas > 0 && `${vencidas === 1 ? 'Hay 1 tarea vencida' : `Hay ${vencidas} tareas vencidas`} para resolver en la reunión.`}
+          {sinPrograma > 0 && ` ${sinPrograma === 1 ? 'Hay 1 noche sin programa' : `Hay ${sinPrograma} noches sin programa`} en las próximas tres semanas.`}
+        </p>
+      </header>
+
+      {escuchado.length > 0 && (
+        <Seccion titulo={`El asistente escuchó (${escuchado.length})`}>
+          <p className="nota">Salió del grupo de WhatsApp. No entra al panel hasta que alguien lo confirme.</p>
+          <ul className="lista">{escuchado.slice(0, 5).map((p) => <FilaPropuesta key={p.id} p={p} />)}</ul>
+          {escuchado.length > 5 && <p className="nota">Y {escuchado.length - 5} más. Confirmá o descartá estas para ver las siguientes.</p>}
+        </Seccion>
+      )}
+
+      {paraAceptar.length > 0 && (
+        <Seccion titulo="Te pidieron esto">
+          <p className="nota">Ponele fecha a cada una para tomarla. Tocá la tarea para verla.</p>
+          <ul className="lista">{paraAceptar.map((t) => <FilaTarea key={t.id} t={t} />)}</ul>
+        </Seccion>
+      )}
+
+      <Seccion titulo="La semana de los cinco" extra={<button className="enlace" onClick={() => ir('/tareas')}>Ver tareas</button>}>
+        <ul className="semana">
+          {semana.map((r) => (
+            <li key={r.socio.id}>
+              <button className="socio" onClick={() => ir(`/tareas/${r.socio.id}`)}>
+                <Inicial socio={r.socio} />
+                <span className="socio-nombre">
+                  <b>{r.socio.nombre}</b>
+                  <small>{AREAS[r.socio.area]}</small>
+                </span>
+                <span className="barra" aria-hidden>
+                  <i style={{ width: r.total ? `${(r.hechas / r.total) * 100}%` : '0%' }} />
+                </span>
+                <span className="socio-cuenta">
+                  <b>{r.total ? `${r.hechas} de ${r.total}` : 'Sin tareas'}</b>
+                  <small>
+                    {r.vencidas > 0 && <em className="rojo">{r.vencidas === 1 ? '1 vencida' : `${r.vencidas} vencidas`}</em>}
+                    {r.vencidas > 0 && r.propuestas > 0 && ' · '}
+                    {r.propuestas > 0 && `${r.propuestas} sin fecha`}
+                    {r.vencidas === 0 && r.propuestas === 0 && r.total > 0 && (r.hechas === r.total ? 'al día' : 'en curso')}
+                  </small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Seccion>
+
+      <Seccion titulo="Próximas fechas" extra={<button className="enlace" onClick={() => ir('/fechas')}>Ver calendario</button>}>
+        <ul className="lista">{noches.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
+      </Seccion>
+
+      <Seccion titulo="Lo tuyo">
+        {mias.filter((t) => t.estado === 'en_curso').length === 0 ? (
+          <Vacio>No tenés tareas en curso.</Vacio>
+        ) : (
+          <ul className="lista">{mias.filter((t) => t.estado === 'en_curso').map((t) => <FilaTarea key={t.id} t={t} />)}</ul>
+        )}
+        <NuevaTarea />
+      </Seccion>
+    </>
+  )
+}
+
+export function Tareas({ socioId }: { socioId?: string }) {
+  const { datos, yo, hoy } = useDatos()
+  const [verCerradas, setVerCerradas] = useState(false)
+  const elegido = socioId ?? yo?.id ?? ''
+  const socio = datos.socios.find((s) => s.id === elegido)
+  const suyas = datos.tareas.filter((t) => t.responsableId === elegido)
+  const vencidas = suyas.filter((t) => esVencida(t, hoy)).sort(porFecha)
+  const enCurso = suyas.filter((t) => t.estado === 'en_curso' && !esVencida(t, hoy)).sort(porFecha)
+  const propuestas = suyas.filter((t) => t.estado === 'propuesta')
+  const cerradas = suyas.filter((t) => !estaAbierta(t)).sort((a, b) => ((a.hechaEl ?? '') < (b.hechaEl ?? '') ? 1 : -1))
+
+  return (
+    <>
+      <header className="portada chica">
+        <h1>Tareas</h1>
+        <div className="pestanas" role="tablist">
+          {datos.socios.map((s) => (
+            <button key={s.id} role="tab" aria-selected={s.id === elegido} onClick={() => ir(`/tareas/${s.id}`)}>
+              <Inicial socio={s} chico />
+              {s.id === yo?.id ? 'Yo' : s.nombre}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {vencidas.length > 0 && (
+        <Seccion titulo={`Vencidas (${vencidas.length})`}>
+          <p className="nota aviso">Se resuelven en la reunión semanal.</p>
+          <ul className="lista">{vencidas.map((t) => <FilaTarea key={t.id} t={t} />)}</ul>
+        </Seccion>
+      )}
+      {propuestas.length > 0 && (
+        <Seccion titulo={`Sin fecha (${propuestas.length})`}>
+          <p className="nota">{elegido === yo?.id ? 'Te las pidieron. Ponele fecha para tomarlas.' : `Esperan que ${socio?.nombre} les ponga fecha.`}</p>
+          <ul className="lista">{propuestas.map((t) => <FilaTarea key={t.id} t={t} />)}</ul>
+        </Seccion>
+      )}
+      <Seccion titulo={`En curso (${enCurso.length})`}>
+        {enCurso.length === 0 ? <Vacio>Nada en curso.</Vacio> : <ul className="lista">{enCurso.map((t) => <FilaTarea key={t.id} t={t} />)}</ul>}
+        <NuevaTarea key={elegido} responsable={elegido} />
+      </Seccion>
+      {cerradas.length > 0 && (
+        <Seccion
+          titulo={`Cerradas (${cerradas.length})`}
+          extra={<button className="enlace" onClick={() => setVerCerradas(!verCerradas)}>{verCerradas ? 'Ocultar' : 'Mostrar'}</button>}
+        >
+          {verCerradas && <ul className="lista">{cerradas.map((t) => <FilaTarea key={t.id} t={t} />)}</ul>}
+        </Seccion>
+      )}
+    </>
+  )
+}
+
+export function Fechas() {
+  const { datos, hoy } = useDatos()
+  const [dia, setDia] = useState('')
+  const noches = datos.noches.filter((n) => n.dia >= hoy).sort((a, b) => (a.dia < b.dia ? -1 : 1))
+  const pasadas = datos.noches.filter((n) => n.dia < hoy).sort((a, b) => (a.dia < b.dia ? 1 : -1)).slice(0, 8)
+  const porMes = new Map<string, Noche[]>()
+  for (const n of noches) porMes.set(n.dia.slice(0, 7), [...(porMes.get(n.dia.slice(0, 7)) ?? []), n])
+  const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+  return (
+    <>
+      <header className="portada chica">
+        <h1>Fechas</h1>
+        <p className="bajada">Viernes y sábados de las próximas ocho semanas. Tocá una noche para abrir su ficha.</p>
+      </header>
+      {[...porMes].map(([mes, lista]) => (
+        <Seccion key={mes} titulo={`${MES[Number(mes.slice(5)) - 1]} ${mes.slice(0, 4)}`}>
+          <ul className="lista">{lista.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
+        </Seccion>
+      ))}
+      <Seccion titulo="Otra fecha">
+        <form
+          className="renglon"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (dia) ir(`/fecha/n_${dia}`)
+          }}
+        >
+          <label>
+            Cargar una noche que no es viernes ni sábado
+            <input type="date" value={dia} min={hoy} onChange={(e) => setDia(e.target.value)} />
+          </label>
+          <button className="boton" disabled={!dia}>Abrir ficha</button>
+        </form>
+      </Seccion>
+      {pasadas.length > 0 && (
+        <Seccion titulo="Ya pasaron">
+          <ul className="lista">{pasadas.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
+        </Seccion>
+      )}
+    </>
+  )
+}
+
+export function Reunion() {
+  const { datos, yo, hoy, acciones } = useDatos()
+  const [texto, setTexto] = useState('')
+  const [resp, setResp] = useState('')
+  const abierta = reunionAbierta(datos)
+  const repaso = repasoReunion(datos, hoy)
+  const cerradas = datos.reuniones.filter((r) => r.cerrada).sort((a, b) => (a.dia < b.dia ? 1 : -1))
+  const decisiones = abierta ? datos.decisiones.filter((d) => d.reunionId === abierta.id) : []
+  const totalVencidas = repaso.porSocio.reduce((n, s) => n + s.vencidas.length, 0)
+  const nombre = (id: string | null) => datos.socios.find((s) => s.id === id)?.nombre
+
+  if (!abierta) {
+    return (
+      <>
+        <header className="portada chica">
+          <h1>Reunión semanal</h1>
+          <p className="bajada">
+            Al abrirla, el panel arma solo el repaso: qué cumplió cada uno, qué quedó vencido y qué fechas vienen.
+            {totalVencidas > 0 && ` Hay ${totalVencidas === 1 ? '1 tarea vencida' : `${totalVencidas} tareas vencidas`} esperando.`}
+          </p>
+          <button className="boton primario grande" onClick={acciones.abrirReunion}>Abrir la reunión de hoy</button>
+        </header>
+        {repaso.fueraDeReunion.length > 0 && (
+          <Seccion titulo="Anotado fuera de reunión">
+            <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small></li>)}</ul>
+          </Seccion>
+        )}
+        <Seccion titulo="Actas anteriores">
+          {cerradas.length === 0 ? (
+            <Vacio>Todavía no hay actas. La primera reunión deja la primera.</Vacio>
+          ) : (
+            cerradas.map((r) => (
+              <article key={r.id} className="acta">
+                <h3>{fechaLarga(r.dia)}</h3>
+                <p className="nota">Estuvieron: {r.asistentes.map(nombre).join(', ')}</p>
+                <ul className="decisiones">
+                  {datos.decisiones.filter((d) => d.reunionId === r.id).map((d) => (
+                    <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}</li>
+                  ))}
+                </ul>
+                {r.notas && <p className="nota">{r.notas}</p>}
+              </article>
+            ))
+          )}
+        </Seccion>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <header className="portada chica">
+        <p className="sobre">Reunión abierta</p>
+        <h1>{fechaLarga(abierta.dia)}</h1>
+        <div className="asistentes">
+          {datos.socios.map((s) => {
+            const esta = abierta.asistentes.includes(s.id)
+            return (
+              <button
+                key={s.id}
+                aria-pressed={esta}
+                onClick={() =>
+                  acciones.guardarReunion({ ...abierta, asistentes: esta ? abierta.asistentes.filter((x) => x !== s.id) : [...abierta.asistentes, s.id] })
+                }
+              >
+                <Inicial socio={s} chico />
+                {s.nombre}
+              </button>
+            )
+          })}
+        </div>
+      </header>
+
+      <Seccion titulo="1 · Qué pasó desde la última vez">
+        <ul className="repaso">
+          {repaso.porSocio.map((s) => (
+            <li key={s.socio.id}>
+              <Inicial socio={s.socio} />
+              <div>
+                <b>{s.socio.nombre}</b>
+                <p>
+                  {s.cumplidas.length === 0 ? 'No cerró tareas' : s.cumplidas.length === 1 ? 'Cerró 1 tarea' : `Cerró ${s.cumplidas.length} tareas`}
+                  {s.vencidas.length > 0 && <em className="rojo"> · {s.vencidas.length === 1 ? '1 vencida' : `${s.vencidas.length} vencidas`}</em>}
+                  {s.propuestas.length > 0 && ` · ${s.propuestas.length} sin fecha`}
+                </p>
+                {s.cumplidas.length > 0 && <small>{s.cumplidas.map((t) => t.titulo).join(' · ')}</small>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Seccion>
+
+      <Seccion titulo={`2 · Vencidas para resolver (${totalVencidas})`}>
+        {totalVencidas === 0 ? (
+          <Vacio>Ninguna tarea vencida.</Vacio>
+        ) : (
+          <>
+            <p className="nota">Para cada una: nueva fecha, otro socio o descartarla. Tocá la tarea.</p>
+            <ul className="lista">{repaso.porSocio.flatMap((s) => s.vencidas).map((t) => <FilaTarea key={t.id} t={t} enReunion mostrarDueno />)}</ul>
+          </>
+        )}
+      </Seccion>
+
+      <Seccion titulo="3 · Fechas de las próximas tres semanas">
+        <ul className="lista">{repaso.noches.map((x) => <FilaNoche key={x.noche.id} n={x.noche} />)}</ul>
+      </Seccion>
+
+      <Seccion titulo="4 · Decisiones">
+        {repaso.fueraDeReunion.length > 0 && (
+          <>
+            <p className="nota">Anotado fuera de reunión, para confirmar acá:</p>
+            <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small></li>)}</ul>
+          </>
+        )}
+        <ul className="decisiones">
+          {decisiones.map((d) => (
+            <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}</li>
+          ))}
+        </ul>
+        <form
+          className="nueva-tarea"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!texto.trim()) return acciones.avisar('Escribí qué se decidió.')
+            acciones.decidir({ texto, responsableId: resp || null })
+            if (resp) acciones.crearTarea({ titulo: texto, responsableId: resp, area: datos.socios.find((s) => s.id === resp)?.area ?? 'general', fechaCompromiso: null })
+            setTexto('')
+            setResp('')
+          }}
+        >
+          <textarea className="campo-grande" rows={2} placeholder="¿Qué se decidió?" value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Decisión" />
+          <div className="renglon">
+            <label>
+              Queda a cargo de
+              <select value={resp} onChange={(e) => setResp(e.target.value)}>
+                <option value="">Nadie en particular</option>
+                {datos.socios.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+              </select>
+            </label>
+            {resp && <span className="nota">Se le crea la tarea{resp === yo?.id ? ' sin fecha' : `; la fecha la pone ${nombre(resp)}`}.</span>}
+            <button className="boton primario">Anotar</button>
+          </div>
+        </form>
+      </Seccion>
+
+      <Seccion titulo="5 · Cerrar">
+        <textarea
+          className="campo-grande"
+          rows={2}
+          placeholder="Notas de la reunión (opcional)"
+          defaultValue={abierta.notas}
+          onBlur={(e) => e.target.value !== abierta.notas && acciones.guardarReunion({ ...abierta, notas: e.target.value })}
+          aria-label="Notas"
+        />
+        <button className="boton primario grande" onClick={() => acciones.cerrarReunion(abierta)}>Cerrar el acta</button>
+        <p className="nota">
+          {yo?.esAdmin ? 'Una vez cerrada no se modifica.' : 'El acta la cierra Tomás. Una vez cerrada no se modifica.'}
+        </p>
+      </Seccion>
+    </>
+  )
+}

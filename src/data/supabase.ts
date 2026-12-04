@@ -1,0 +1,93 @@
+import { createClient } from '@supabase/supabase-js'
+import { generarNoches } from '../domain/reglas'
+import type { Datos, Socio, Tabla } from '../domain/types'
+import type { Fila, Repo } from './repo'
+
+const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones']
+/** Tablas de etapas posteriores: si todavía no se cargaron en la base, el panel funciona igual sin ellas. */
+const OPCIONALES: Tabla[] = ['propuestas', 'pagos']
+
+const aSnake = (k: string) => k.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase())
+const aCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
+const convertir = (o: Record<string, unknown>, f: (k: string) => string) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [f(k), v]))
+
+/** Base en la nube: usuarios con clave, permisos en la base y cambios en tiempo real. */
+export function repoNube(url: string, clave: string): Repo {
+  // Los mails de invitación y de recuperación vuelven a esta página con datos en la dirección.
+  // Se miran antes de crear el cliente, que los consume y los borra.
+  const llegada = window.location.hash + window.location.search
+  let pideClave = /type=(invite|recovery|signup)/.test(llegada)
+  const enlaceVencido = /error_description=|error_code=/.test(llegada)
+  const sb = createClient(url, clave)
+  sb.auth.onAuthStateChange((evento) => {
+    if (evento === 'PASSWORD_RECOVERY') pideClave = true
+  })
+  if (pideClave || enlaceVencido) window.history.replaceState(null, '', window.location.pathname + '#/')
+
+  async function leer<T>(tabla: string): Promise<T[]> {
+    const { data, error } = await sb.from(tabla).select('*')
+    if (error) throw new Error(`No se pudo leer ${tabla}: ${error.message}`)
+    return (data ?? []).map((f) => convertir(f, aCamel)) as T[]
+  }
+
+  async function guardar(tabla: Tabla, filas: Fila[]) {
+    if (!filas.length) return
+    const { error } = await sb.from(tabla).upsert(filas.map((f) => convertir(f, aSnake)))
+    // Los mensajes de las reglas de la base ya vienen en español.
+    if (error) throw new Error(error.message)
+  }
+
+  return {
+    modo: 'nube',
+    async cargar(hoy) {
+      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos] = await Promise.all([
+        leer<Socio & { email?: string }>('socios'),
+        ...TABLAS.map((t) => leer<never>(t)),
+        ...OPCIONALES.map((t) => leer<never>(t).catch(() => [])),
+      ])
+      const ORDEN = ['tomas', 'fabri', 'tincho', 'berni', 'agustin']
+      socios.sort((x, y) => ORDEN.indexOf(x.id) - ORDEN.indexOf(y.id))
+      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos } as unknown as Datos
+      const nuevas = generarNoches(hoy, 8, d.noches)
+      if (nuevas.length) {
+        await guardar('noches', nuevas as unknown as Fila[])
+        d.noches = [...d.noches, ...nuevas]
+      }
+      return d
+    },
+    guardar,
+    suscribir(alCambiar) {
+      const canal = sb.channel('panel').on('postgres_changes', { event: '*', schema: 'public' }, alCambiar).subscribe()
+      return () => void sb.removeChannel(canal)
+    },
+    async sesion() {
+      const { data } = await sb.auth.getUser()
+      const mail = data.user?.email?.toLowerCase()
+      if (!mail) return null
+      const socios = await leer<Socio & { email: string }>('socios')
+      return socios.find((s) => s.email?.toLowerCase() === mail) ?? null
+    },
+    async ingresar(mail, pass) {
+      const { error } = await sb.auth.signInWithPassword({ email: mail.trim(), password: pass })
+      if (error) throw new Error('El mail o la clave no coinciden.')
+    },
+    async entrarComo() {
+      throw new Error('En el panel publicado se entra con mail y clave.')
+    },
+    async salir() {
+      await sb.auth.signOut()
+    },
+    debeElegirClave: () => pideClave,
+    async elegirClave(nueva) {
+      const { error } = await sb.auth.updateUser({ password: nueva })
+      if (error) throw new Error('No se pudo guardar la clave. Probá con otra más larga.')
+      pideClave = false
+    },
+    async recuperar(mail) {
+      const { error } = await sb.auth.resetPasswordForEmail(mail.trim(), { redirectTo: window.location.origin + window.location.pathname })
+      if (error) throw new Error('No se pudo mandar el mail. Esperá unos minutos y probá de nuevo.')
+    },
+    avisoInicial: () => (enlaceVencido ? 'Ese enlace ya venció o se usó. Pedí uno nuevo con "Olvidé mi clave".' : null),
+  }
+}

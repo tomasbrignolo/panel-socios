@@ -1,0 +1,86 @@
+import { generarNoches } from '../domain/reglas'
+import type { Datos, Tabla } from '../domain/types'
+import type { Fila, Repo } from './repo'
+import { SOCIOS, datosIniciales } from './seed'
+
+const CLAVE = 'yamandu-panel-v2'
+const CLAVE_YO = 'yamandu-panel-yo'
+const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos']
+
+type Guardado = Pick<Datos, Tabla>
+
+function leer(almacen: Storage): Guardado | null {
+  try {
+    const crudo = almacen.getItem(CLAVE)
+    if (!crudo) return null
+    const d = JSON.parse(crudo)
+    if (!d || typeof d !== 'object') return null
+    for (const t of TABLAS) if (!Array.isArray(d[t])) return null
+    return d as Guardado
+  } catch {
+    return null
+  }
+}
+
+/** Datos en el navegador de quien lo abre. Sirve para probar; no se comparte entre socios. */
+export function repoLocal(almacen: Storage): Repo {
+  const oyentes = new Set<() => void>()
+  const escribir = (d: Guardado) => almacen.setItem(CLAVE, JSON.stringify(d))
+
+  return {
+    modo: 'local',
+    async cargar(hoy) {
+      let d = leer(almacen)
+      if (!d) {
+        // Sin datos, o datos dañados: se arranca de cero en vez de mostrar una pantalla en blanco.
+        const { socios: _s, ...inicial } = datosIniciales(hoy)
+        d = inicial
+        escribir(d)
+      }
+      const nuevas = generarNoches(hoy, 8, d.noches)
+      if (nuevas.length) {
+        d = { ...d, noches: [...d.noches, ...nuevas] }
+        escribir(d)
+      }
+      return { socios: SOCIOS, ...d }
+    },
+    async guardar(tabla, filas) {
+      const d = leer(almacen)
+      if (!d) return
+      const lista = d[tabla] as unknown as Fila[]
+      for (const fila of filas) {
+        const i = lista.findIndex((x) => x.id === fila.id)
+        if (i >= 0) lista[i] = fila
+        else lista.push(fila)
+      }
+      escribir(d)
+      oyentes.forEach((f) => f())
+    },
+    suscribir(alCambiar) {
+      const otraPestana = (e: StorageEvent) => e.key === CLAVE && alCambiar()
+      window.addEventListener('storage', otraPestana)
+      return () => window.removeEventListener('storage', otraPestana)
+    },
+    async sesion() {
+      const id = almacen.getItem(CLAVE_YO)
+      return SOCIOS.find((s) => s.id === id) ?? null
+    },
+    async ingresar() {
+      throw new Error('En modo de prueba se entra eligiendo un socio.')
+    },
+    async entrarComo(socioId) {
+      almacen.setItem(CLAVE_YO, socioId)
+    },
+    async salir() {
+      almacen.removeItem(CLAVE_YO)
+    },
+    debeElegirClave: () => false,
+    async elegirClave() {},
+    async recuperar() {},
+    avisoInicial: () => null,
+  }
+}
+
+export function borrarDatosLocales(almacen: Storage) {
+  almacen.removeItem(CLAVE)
+}

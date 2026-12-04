@@ -1,0 +1,205 @@
+export type Area = 'comunicacion' | 'operacion' | 'finanzas' | 'mantenimiento' | 'agenda' | 'general'
+
+export const AREAS: Record<Area, string> = {
+  comunicacion: 'Comunicación',
+  operacion: 'Operación',
+  finanzas: 'Finanzas',
+  mantenimiento: 'Mantenimiento',
+  agenda: 'Agenda',
+  general: 'General',
+}
+
+export interface Socio {
+  id: string
+  nombre: string
+  area: Area
+  esAdmin: boolean
+}
+
+export type EstadoTarea = 'propuesta' | 'en_curso' | 'hecha' | 'descartada'
+
+export interface Movimiento {
+  cuando: string
+  por: string
+  que: string
+  reunionId?: string
+}
+
+export interface Tarea {
+  id: string
+  titulo: string
+  responsableId: string
+  creadorId: string
+  area: Area
+  /** AAAA-MM-DD. Vacío mientras es una propuesta sin aceptar. */
+  fechaCompromiso: string | null
+  estado: EstadoTarea
+  hechaEl: string | null
+  nocheId: string | null
+  /** Clave del paso de plantilla que la generó, si viene de un checklist. */
+  paso: string | null
+  origen: 'manual' | 'checklist' | 'oyente'
+  creadaEl: string
+  historial: Movimiento[]
+}
+
+export type Formato = 'el_muro' | 'club' | 'superclub' | 'mamita' | 'coproduccion' | 'privado' | 'otro'
+
+export const FORMATOS: Record<Formato, string> = {
+  el_muro: 'El Muro',
+  club: 'Club',
+  superclub: 'SuperClub',
+  mamita: 'Mamita Querida',
+  coproduccion: 'Coproducción',
+  privado: 'Privado',
+  otro: 'Otro',
+}
+
+export type Ingreso = 'lista' | 'ticket' | 'puerta' | 'libre'
+
+export const INGRESOS: Record<Ingreso, string> = {
+  lista: 'Lista',
+  ticket: 'Ticket',
+  puerta: 'Puerta',
+  libre: 'Libre',
+}
+
+export type EstadoNoche = 'idea' | 'confirmada' | 'publicada' | 'realizada' | 'cancelada'
+
+export const ESTADOS_NOCHE: Record<EstadoNoche, string> = {
+  idea: 'Idea',
+  confirmada: 'Confirmada',
+  publicada: 'Publicada',
+  realizada: 'Realizada',
+  cancelada: 'Cancelada',
+}
+
+export interface Artista {
+  nombre: string
+  instagram: string
+}
+
+export interface Noche {
+  id: string
+  dia: string
+  titulo: string
+  formato: Formato | null
+  estado: EstadoNoche
+  line: Artista[]
+  horarios: string
+  ingreso: Ingreso | null
+  precios: string
+  pressKit: string
+  sponsors: string
+  acuerdo: string
+  notas: string
+  asistencia: number | null
+  ventaBarra: number | null
+  ventaEntradas: number | null
+  costoArtista: number | null
+}
+
+export interface PasoPlantilla {
+  clave: string
+  titulo: string
+  responsableId: string
+  area: Area
+  /** Días respecto de la noche. Negativo = antes, positivo = después. */
+  dias: number
+  /** Formatos a los que aplica. Vacío = todos. */
+  formatos: Formato[]
+}
+
+export interface Reunion {
+  id: string
+  dia: string
+  asistentes: string[]
+  cerrada: boolean
+  cerradaEl: string | null
+  notas: string
+}
+
+export interface Decision {
+  id: string
+  /** Vacío = tomada fuera de reunión; aparece en el repaso de la siguiente. */
+  reunionId: string | null
+  texto: string
+  responsableId: string | null
+  dia: string
+  creadaPor: string
+  tipo: 'decision' | 'aviso'
+}
+
+export type TipoPropuesta = 'tarea_nueva' | 'tarea_cumplida' | 'dato_fecha' | 'decision' | 'pago' | 'aviso'
+
+export const TIPOS_PROPUESTA: Record<TipoPropuesta, string> = {
+  tarea_nueva: 'Tarea nueva',
+  tarea_cumplida: 'Tarea cumplida',
+  dato_fecha: 'Dato de una fecha',
+  decision: 'Decisión',
+  pago: 'Pago',
+  aviso: 'Aviso',
+}
+
+/** Campos de una fecha que el asistente puede proponer cambiar. */
+export const CAMPOS_FECHA = ['titulo', 'formato', 'horarios', 'ingreso', 'precios', 'line', 'notas'] as const
+export type CampoFecha = (typeof CAMPOS_FECHA)[number]
+
+export interface DatosPropuesta {
+  titulo?: string | null
+  responsableId?: string | null
+  fecha?: string | null
+  tareaId?: string | null
+  nocheDia?: string | null
+  campo?: CampoFecha | null
+  valor?: string | null
+  texto?: string | null
+  aQuien?: string | null
+  monto?: number | null
+  medio?: string | null
+  unidad?: string | null
+}
+
+/** Algo que el asistente entendió del grupo. No entra al panel hasta que un socio lo confirma. */
+export interface Propuesta {
+  id: string
+  tipo: TipoPropuesta
+  resumen: string
+  cita: string
+  /** Id del socio que lo dijo, o su nombre si no es socio. */
+  dijo: string
+  dichoEl: string
+  confianza: 'alta' | 'a_confirmar'
+  duda: string
+  datos: DatosPropuesta
+  estado: 'pendiente' | 'confirmada' | 'descartada'
+  resueltaPor: string | null
+  resueltaEl: string | null
+  creadaEl: string
+}
+
+export interface Pago {
+  id: string
+  dia: string
+  aQuien: string
+  monto: number
+  medio: string
+  pagoSocioId: string | null
+  unidad: string
+  nota: string
+  propuestaId: string | null
+  creadoPor: string
+}
+
+export interface Datos {
+  socios: Socio[]
+  tareas: Tarea[]
+  noches: Noche[]
+  plantilla: PasoPlantilla[]
+  reuniones: Reunion[]
+  decisiones: Decision[]
+  propuestas: Propuesta[]
+  pagos: Pago[]
+}
+
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos'

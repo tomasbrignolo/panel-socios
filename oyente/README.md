@@ -1,0 +1,51 @@
+# Asistente oyente
+
+Lee el grupo de WhatsApp de los cinco socios desde esta Mac, en solo lectura, y deja en el panel **propuestas** (tareas, datos de fechas, decisiones, pagos, avisos) para que un socio las confirme. No escribe en WhatsApp y nada entra al panel sin confirmación.
+
+## Cómo funciona
+
+1. Lee los mensajes nuevos del grupo desde la base local de WhatsApp de escritorio.
+2. Transcribe los audios acá mismo; no los sube a ningún lado.
+3. Quita claves, datos bancarios, documentos y mails.
+4. Le manda el tramo y el estado del panel a Claude (API de Anthropic) y recibe propuestas con formato fijo.
+5. Las guarda en la tabla `propuestas`. En el panel aparecen como "El asistente escuchó".
+
+El texto completo de los mensajes queda en esta Mac. Al panel sube solo cada propuesta con una cita corta.
+
+## Instalación (una vez)
+
+1. **Base:** pegar `supabase/oyente.sql` en Supabase → SQL Editor → Run.
+2. **Usuario del oyente:** correr `node oyente/crear-usuario.mjs`. Crea `oyente@yamanduaudioclub.com` con una clave al azar que nadie ve y la guarda en el llavero de la Mac. Después hay que confirmarlo en Supabase → SQL Editor con `update auth.users set email_confirmed_at = now() where email = 'oyente@yamanduaudioclub.com';`. No es un socio: solo puede leer el estado del panel y dejar propuestas.
+3. **Clave de la API de Claude:** se crea en platform.claude.com y se guarda en el llavero (el comando la pide sin mostrarla):
+
+   ```bash
+   security add-generic-password -s yamandu-oyente -a anthropic -w
+   ```
+4. **Transcripción de audios:**
+
+   ```bash
+   python3 -m venv oyente/.venv && oyente/.venv/bin/pip install mlx-whisper imageio-ffmpeg
+   ```
+
+   La primera transcripción descarga el modelo (unos 1,5 GB).
+5. **Permiso de macOS:** la primera vez, macOS pregunta si se permite acceder a datos de otras apps. Hay que aceptar, o dar "Acceso total al disco" a la app desde la que corre (Terminal o Claude) en Ajustes del Sistema → Privacidad y seguridad.
+
+## Uso
+
+```bash
+node oyente/oyente.mjs --seco                 # muestra qué leería, sin gastar ni cargar nada
+node oyente/oyente.mjs --desde 2026-11-19     # primera corrida: desde qué día
+node oyente/oyente.mjs                        # corridas siguientes: solo lo nuevo
+```
+
+Guarda por dónde va en `~/Library/Application Support/yamandu-oyente/estado.json`. Si una corrida falla, no avanza y vuelve a leer ese tramo la próxima vez.
+
+Para que corra solo cada dos horas, ver `com.yamandu.oyente.plist` (no se instala solo).
+
+## Límites
+
+- Lee un solo grupo, el que se llame como indica `GRUPO` en `oyente.mjs`.
+- Depende de que esta Mac esté prendida y WhatsApp de escritorio sincronizado.
+- Procesa hasta 350 mensajes por corrida.
+- Los audios transcriptos tienen errores: toda cifra que salga de un audio llega marcada "con dudas".
+- Si WhatsApp cambia su base local en una actualización, el lector puede dejar de funcionar hasta ajustarlo.

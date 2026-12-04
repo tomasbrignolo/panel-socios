@@ -1,0 +1,565 @@
+import { CAMPOS_FECHA } from './types'
+import type { Area, Datos, Decision, Formato, Ingreso, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
+
+/** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
+export class ErrorRegla extends Error {}
+
+// ---------- fechas (siempre AAAA-MM-DD, sin horas, para no depender de la zona horaria) ----------
+
+export function sumarDias(dia: string, n: number): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  const f = new Date(Date.UTC(a, m - 1, d + n))
+  return f.toISOString().slice(0, 10)
+}
+
+export function diaSemana(dia: string): number {
+  const [a, m, d] = dia.split('-').map(Number)
+  return new Date(Date.UTC(a, m - 1, d)).getUTCDay()
+}
+
+/** Lunes de la semana a la que pertenece el día. */
+export function lunesDe(dia: string): string {
+  const ds = diaSemana(dia)
+  return sumarDias(dia, ds === 0 ? -6 : 1 - ds)
+}
+
+export function hoyArgentina(ahora = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Cordoba' }).format(ahora)
+}
+
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+export function fechaCorta(dia: string | null): string {
+  if (!dia) return 'sin fecha'
+  const [, m, d] = dia.split('-').map(Number)
+  return `${DIAS[diaSemana(dia)]} ${d}/${m}`
+}
+
+export function fechaLarga(dia: string): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  return `${DIAS[diaSemana(dia)]} ${d} ${MESES[m - 1]} ${a}`
+}
+
+let contador = 0
+export function nuevoId(prefijo: string): string {
+  contador += 1
+  const azar = Math.random().toString(36).slice(2, 8)
+  return `${prefijo}_${Date.now().toString(36)}${contador.toString(36)}${azar}`
+}
+
+// ---------- tareas ----------
+
+export function esVencida(t: Tarea, hoy: string): boolean {
+  return t.estado === 'en_curso' && !!t.fechaCompromiso && t.fechaCompromiso < hoy
+}
+
+export function estaAbierta(t: Tarea): boolean {
+  return t.estado === 'propuesta' || t.estado === 'en_curso'
+}
+
+export interface NuevaTarea {
+  titulo: string
+  responsableId: string
+  creadorId: string
+  area: Area
+  fechaCompromiso?: string | null
+  nocheId?: string | null
+  origen?: Tarea['origen']
+}
+
+/**
+ * Regla 1: cualquiera le crea una tarea a otro, pero queda como propuesta
+ * hasta que el responsable le pone la fecha.
+ */
+export function crearTarea(p: NuevaTarea, ahora: string): Tarea {
+  const titulo = p.titulo.trim()
+  if (!titulo) throw new ErrorRegla('La tarea necesita un título.')
+  const propia = p.responsableId === p.creadorId
+  const fecha = propia ? p.fechaCompromiso || null : null
+  return {
+    id: nuevoId('t'),
+    titulo,
+    responsableId: p.responsableId,
+    creadorId: p.creadorId,
+    area: p.area,
+    fechaCompromiso: fecha,
+    estado: propia && fecha ? 'en_curso' : 'propuesta',
+    hechaEl: null,
+    nocheId: p.nocheId ?? null,
+    paso: null,
+    origen: p.origen ?? 'manual',
+    creadaEl: ahora,
+    historial: [{ cuando: ahora, por: p.creadorId, que: 'Creó la tarea' }],
+  }
+}
+
+/** El responsable acepta una propuesta poniéndole fecha. */
+export function aceptarTarea(t: Tarea, quien: string, fecha: string, ahora: string): Tarea {
+  if (t.estado !== 'propuesta') throw new ErrorRegla('Esta tarea ya tiene fecha.')
+  if (quien !== t.responsableId) throw new ErrorRegla('La fecha la pone quien se hace cargo de la tarea.')
+  if (!fecha) throw new ErrorRegla('Elegí una fecha para comprometerte.')
+  return {
+    ...t,
+    estado: 'en_curso',
+    fechaCompromiso: fecha,
+    historial: [...t.historial, { cuando: ahora, por: quien, que: `Se comprometió para el ${fechaCorta(fecha)}` }],
+  }
+}
+
+/** Cada socio marca como hechas solo las suyas. */
+export function marcarHecha(t: Tarea, quien: string, ahora: string): Tarea {
+  if (quien !== t.responsableId) throw new ErrorRegla('Solo quien tiene la tarea puede marcarla como hecha.')
+  if (t.estado === 'propuesta') throw new ErrorRegla('Primero ponele fecha a la tarea.')
+  if (t.estado !== 'en_curso') throw new ErrorRegla('Esta tarea ya está cerrada.')
+  return {
+    ...t,
+    estado: 'hecha',
+    hechaEl: ahora.slice(0, 10),
+    historial: [...t.historial, { cuando: ahora, por: quien, que: 'La marcó como hecha' }],
+  }
+}
+
+export function reabrirTarea(t: Tarea, quien: string, ahora: string): Tarea {
+  if (quien !== t.responsableId) throw new ErrorRegla('Solo quien tiene la tarea puede reabrirla.')
+  if (t.estado !== 'hecha') throw new ErrorRegla('Solo se reabre una tarea hecha.')
+  return {
+    ...t,
+    estado: 'en_curso',
+    hechaEl: null,
+    historial: [...t.historial, { cuando: ahora, por: quien, que: 'La reabrió' }],
+  }
+}
+
+/** Cambiar la fecha de una tarea que todavía no venció. Lo hace su responsable. */
+export function reprogramarAntes(t: Tarea, quien: string, fecha: string, hoy: string, ahora: string): Tarea {
+  if (quien !== t.responsableId) throw new ErrorRegla('La fecha la cambia quien tiene la tarea.')
+  if (t.estado !== 'en_curso') throw new ErrorRegla('Esta tarea no está en curso.')
+  if (esVencida(t, hoy)) throw new ErrorRegla('Está vencida: se resuelve en la reunión semanal.')
+  if (!fecha) throw new ErrorRegla('Elegí una fecha.')
+  return {
+    ...t,
+    fechaCompromiso: fecha,
+    historial: [...t.historial, { cuando: ahora, por: quien, que: `Pasó la fecha al ${fechaCorta(fecha)}` }],
+  }
+}
+
+export interface Resolucion {
+  tipo: 'reprogramar' | 'reasignar' | 'descartar'
+  reunionId: string
+  por: string
+  fecha?: string
+  responsableId?: string
+}
+
+/**
+ * Regla 2: una tarea vencida no se borra ni se reprograma por fuera de la
+ * reunión. Vale para los cinco, incluido el administrador.
+ */
+export function resolverVencida(t: Tarea, r: Resolucion, hoy: string, ahora: string, reunion?: Reunion): Tarea {
+  if (!r.reunionId) throw new ErrorRegla('Las tareas vencidas se resuelven dentro de la reunión semanal.')
+  if (reunion?.cerrada) throw new ErrorRegla('Esa reunión ya está cerrada.')
+  if (!esVencida(t, hoy)) throw new ErrorRegla('Esta tarea no está vencida.')
+  const mov = (que: string) => [...t.historial, { cuando: ahora, por: r.por, que, reunionId: r.reunionId }]
+  if (r.tipo === 'descartar') {
+    return { ...t, estado: 'descartada', historial: mov('Se descartó en reunión') }
+  }
+  if (r.tipo === 'reprogramar') {
+    if (!r.fecha || r.fecha < hoy) throw new ErrorRegla('La nueva fecha tiene que ser de hoy en adelante.')
+    return { ...t, fechaCompromiso: r.fecha, historial: mov(`Se reprogramó en reunión para el ${fechaCorta(r.fecha)}`) }
+  }
+  if (!r.responsableId || r.responsableId === t.responsableId) {
+    throw new ErrorRegla('Elegí a otro socio para pasarle la tarea.')
+  }
+  if (!r.fecha || r.fecha < hoy) throw new ErrorRegla('Al pasarla a otro socio, acuerden la nueva fecha.')
+  return {
+    ...t,
+    responsableId: r.responsableId,
+    fechaCompromiso: r.fecha,
+    historial: mov(`Se pasó a otro socio en reunión, para el ${fechaCorta(r.fecha)}`),
+  }
+}
+
+// ---------- noches ----------
+
+export function nocheVacia(dia: string): Noche {
+  return {
+    id: `n_${dia}`,
+    dia,
+    titulo: '',
+    formato: null,
+    estado: 'idea',
+    line: [],
+    horarios: '',
+    ingreso: null,
+    precios: '',
+    pressKit: '',
+    sponsors: '',
+    acuerdo: '',
+    notas: '',
+    asistencia: null,
+    ventaBarra: null,
+    ventaEntradas: null,
+    costoArtista: null,
+  }
+}
+
+/** Viernes y sábados de las próximas semanas que todavía no existen. */
+export function generarNoches(desde: string, semanas: number, existentes: Noche[]): Noche[] {
+  const hay = new Set(existentes.map((n) => n.dia))
+  const nuevas: Noche[] = []
+  for (let i = 0; i < semanas * 7; i++) {
+    const dia = sumarDias(desde, i)
+    const ds = diaSemana(dia)
+    if ((ds === 5 || ds === 6) && !hay.has(dia)) nuevas.push(nocheVacia(dia))
+  }
+  return nuevas
+}
+
+function precioNoHaceFalta(n: Noche): boolean {
+  return n.ingreso === 'libre'
+}
+
+/** Datos que le faltan a la ficha para estar completa. */
+export function datosFaltantes(n: Noche): string[] {
+  const f: string[] = []
+  if (!n.formato) f.push('formato')
+  if (n.line.filter((a) => a.nombre.trim()).length === 0) f.push('line')
+  if (!n.horarios.trim()) f.push('horarios')
+  if (!n.ingreso) f.push('sistema de ingreso')
+  if (!n.precios.trim() && !precioNoHaceFalta(n)) f.push('precios')
+  if (!n.pressKit.trim()) f.push('press kit')
+  return f
+}
+
+export function fichaCompleta(n: Noche): boolean {
+  return datosFaltantes(n).length === 0
+}
+
+export function tieneProgramar(n: Noche): boolean {
+  return !!n.formato || n.line.some((a) => a.nombre.trim()) || !!n.titulo.trim()
+}
+
+export type SituacionNoche = 'lista' | 'faltan' | 'sin_programa' | 'realizada' | 'cancelada'
+
+export function tareasDeNoche(n: Noche, tareas: Tarea[]): Tarea[] {
+  return tareas.filter((t) => t.nocheId === n.id)
+}
+
+export function situacionNoche(n: Noche, tareas: Tarea[], hoy: string): SituacionNoche {
+  if (n.estado === 'cancelada') return 'cancelada'
+  if (n.estado === 'realizada' || n.dia < hoy) return 'realizada'
+  if (!tieneProgramar(n)) return 'sin_programa'
+  const vencidos = tareasDeNoche(n, tareas).some((t) => esVencida(t, hoy))
+  return fichaCompleta(n) && !vencidos ? 'lista' : 'faltan'
+}
+
+/** Lista legible de lo que le falta a una noche: datos y pasos vencidos. */
+export function faltantes(n: Noche, tareas: Tarea[], hoy: string): string[] {
+  const vencidos = tareasDeNoche(n, tareas).filter((t) => esVencida(t, hoy))
+  const f = datosFaltantes(n)
+  if (vencidos.length) f.push(vencidos.length === 1 ? '1 paso vencido' : `${vencidos.length} pasos vencidos`)
+  return f
+}
+
+function aplica(p: PasoPlantilla, n: Noche): boolean {
+  return p.formatos.length === 0 || (!!n.formato && p.formatos.includes(n.formato))
+}
+
+/**
+ * Pasos de checklist de una noche. Nacen en curso, con el responsable y el
+ * plazo de la plantilla (excepción acordada a la regla 1). No duplica los que
+ * ya existen.
+ */
+export function generarChecklist(n: Noche, plantilla: PasoPlantilla[], existentes: Tarea[], ahora: string): Tarea[] {
+  const ya = new Set(tareasDeNoche(n, existentes).map((t) => t.paso))
+  const hoy = ahora.slice(0, 10)
+  // Si la fecha se carga con poca anticipación, un paso previo no nace vencido: vence hoy.
+  const plazo = (p: PasoPlantilla) => {
+    const ideal = sumarDias(n.dia, p.dias)
+    return p.dias < 0 && ideal < hoy && n.dia >= hoy ? hoy : ideal
+  }
+  return plantilla
+    .filter((p) => aplica(p, n) && !ya.has(p.clave))
+    .map((p) => ({
+      id: nuevoId('t'),
+      titulo: p.titulo,
+      responsableId: p.responsableId,
+      creadorId: p.responsableId,
+      area: p.area,
+      fechaCompromiso: plazo(p),
+      estado: 'en_curso' as const,
+      hechaEl: null,
+      nocheId: n.id,
+      paso: p.clave,
+      origen: 'checklist' as const,
+      creadaEl: ahora,
+      historial: [{ cuando: ahora, por: p.responsableId, que: 'Paso del checklist de la fecha' }],
+    }))
+}
+
+/** Si la noche cambia de día, los plazos de los pasos pendientes se recalculan. */
+export function moverNoche(
+  n: Noche,
+  nuevoDia: string,
+  tareas: Tarea[],
+  plantilla: PasoPlantilla[],
+  ahora: string,
+  por: string,
+): { noche: Noche; tareas: Tarea[] } {
+  const dias = new Map(plantilla.map((p) => [p.clave, p.dias]))
+  const cambiadas: Tarea[] = []
+  for (const t of tareasDeNoche(n, tareas)) {
+    if (t.estado !== 'en_curso' || !t.paso || !dias.has(t.paso)) continue
+    cambiadas.push({
+      ...t,
+      fechaCompromiso: sumarDias(nuevoDia, dias.get(t.paso)!),
+      historial: [...t.historial, { cuando: ahora, por, que: `La fecha pasó al ${fechaCorta(nuevoDia)}: plazo recalculado` }],
+    })
+  }
+  return { noche: { ...n, dia: nuevoDia }, tareas: cambiadas }
+}
+
+/** Si la noche se cancela, sus pasos pendientes se descartan solos. */
+export function cancelarNoche(n: Noche, tareas: Tarea[], ahora: string, por: string): { noche: Noche; tareas: Tarea[] } {
+  const cambiadas = tareasDeNoche(n, tareas)
+    .filter((t) => estaAbierta(t))
+    .map((t) => ({
+      ...t,
+      estado: 'descartada' as const,
+      historial: [...t.historial, { cuando: ahora, por, que: 'La fecha se canceló' }],
+    }))
+  return { noche: { ...n, estado: 'cancelada' }, tareas: cambiadas }
+}
+
+export function nombreNoche(n: Noche): string {
+  if (n.titulo.trim()) return n.titulo.trim()
+  const line = n.line.map((a) => a.nombre.trim()).filter(Boolean)
+  if (line.length) return line.join(' · ')
+  return 'Sin programa'
+}
+
+// ---------- semana e inicio ----------
+
+export interface ResumenSocio {
+  socio: Socio
+  /** Tareas con compromiso en la semana, o vencidas de antes que siguen abiertas. */
+  total: number
+  hechas: number
+  vencidas: number
+  propuestas: number
+  pendientes: Tarea[]
+}
+
+export function resumenSemana(datos: Datos, hoy: string): ResumenSocio[] {
+  const lunes = lunesDe(hoy)
+  const domingo = sumarDias(lunes, 6)
+  return datos.socios.map((socio) => {
+    const mias = datos.tareas.filter((t) => t.responsableId === socio.id)
+    const deLaSemana = mias.filter(
+      (t) =>
+        (t.estado === 'en_curso' && !!t.fechaCompromiso && t.fechaCompromiso <= domingo) ||
+        (t.estado === 'hecha' && !!t.hechaEl && t.hechaEl >= lunes && t.hechaEl <= domingo),
+    )
+    return {
+      socio,
+      total: deLaSemana.length,
+      hechas: deLaSemana.filter((t) => t.estado === 'hecha').length,
+      vencidas: mias.filter((t) => esVencida(t, hoy)).length,
+      propuestas: mias.filter((t) => t.estado === 'propuesta').length,
+      pendientes: deLaSemana.filter((t) => t.estado === 'en_curso').sort(porFecha),
+    }
+  })
+}
+
+export function porFecha(a: Tarea, b: Tarea): number {
+  const fa = a.fechaCompromiso ?? '9999-12-31'
+  const fb = b.fechaCompromiso ?? '9999-12-31'
+  return fa < fb ? -1 : fa > fb ? 1 : a.titulo.localeCompare(b.titulo)
+}
+
+export function proximasNoches(datos: Datos, hoy: string, dias: number): Noche[] {
+  const hasta = sumarDias(hoy, dias)
+  return datos.noches
+    .filter((n) => n.dia >= hoy && n.dia <= hasta && n.estado !== 'cancelada')
+    .sort((a, b) => (a.dia < b.dia ? -1 : 1))
+}
+
+// ---------- reunión ----------
+
+export function reunionAbierta(datos: Datos): Reunion | null {
+  return datos.reuniones.filter((r) => !r.cerrada).sort((a, b) => (a.dia < b.dia ? 1 : -1))[0] ?? null
+}
+
+export function ultimaCerrada(datos: Datos): Reunion | null {
+  return datos.reuniones.filter((r) => r.cerrada).sort((a, b) => (a.dia < b.dia ? 1 : -1))[0] ?? null
+}
+
+export interface Repaso {
+  desde: string
+  porSocio: { socio: Socio; cumplidas: Tarea[]; vencidas: Tarea[]; propuestas: Tarea[] }[]
+  noches: { noche: Noche; situacion: SituacionNoche; faltan: string[] }[]
+  fueraDeReunion: Decision[]
+}
+
+/** Lo que la reunión tiene que mirar: qué se cumplió, qué no, y qué fechas vienen. */
+export function repasoReunion(datos: Datos, hoy: string): Repaso {
+  const anterior = ultimaCerrada(datos)
+  const desde = anterior ? anterior.dia : sumarDias(hoy, -7)
+  return {
+    desde,
+    porSocio: datos.socios.map((socio) => {
+      const mias = datos.tareas.filter((t) => t.responsableId === socio.id)
+      return {
+        socio,
+        cumplidas: mias.filter((t) => t.estado === 'hecha' && !!t.hechaEl && t.hechaEl >= desde),
+        vencidas: mias.filter((t) => esVencida(t, hoy)).sort(porFecha),
+        propuestas: mias.filter((t) => t.estado === 'propuesta'),
+      }
+    }),
+    noches: proximasNoches(datos, hoy, 21).map((noche) => ({
+      noche,
+      situacion: situacionNoche(noche, datos.tareas, hoy),
+      faltan: faltantes(noche, datos.tareas, hoy),
+    })),
+    fueraDeReunion: datos.decisiones.filter((d) => !d.reunionId && d.dia >= desde),
+  }
+}
+
+export function abrirReunion(datos: Datos, hoy: string): Reunion {
+  if (reunionAbierta(datos)) throw new ErrorRegla('Ya hay una reunión abierta.')
+  return { id: nuevoId('r'), dia: hoy, asistentes: [], cerrada: false, cerradaEl: null, notas: '' }
+}
+
+/** El acta la cierra el administrador, y no puede quedar ninguna vencida sin resolver. */
+export function cerrarReunion(r: Reunion, quien: Socio, datos: Datos, hoy: string, ahora: string): Reunion {
+  if (r.cerrada) throw new ErrorRegla('Esta reunión ya está cerrada.')
+  if (!quien.esAdmin) throw new ErrorRegla('El acta la cierra el administrador.')
+  if (r.asistentes.length === 0) throw new ErrorRegla('Marcá quiénes estuvieron en la reunión.')
+  const sinResolver = datos.tareas.filter((t) => esVencida(t, hoy)).length
+  if (sinResolver > 0) {
+    throw new ErrorRegla(
+      sinResolver === 1
+        ? 'Queda 1 tarea vencida sin resolver. Reprogramala, pasásela a otro o descartala.'
+        : `Quedan ${sinResolver} tareas vencidas sin resolver. Reprogramalas, pasáselas a otro o descartalas.`,
+    )
+  }
+  return { ...r, cerrada: true, cerradaEl: ahora }
+}
+
+export function crearDecision(
+  p: { texto: string; reunion: Reunion | null; responsableId?: string | null; creadaPor: string; tipo?: Decision['tipo'] },
+  hoy: string,
+): Decision {
+  const texto = p.texto.trim()
+  if (!texto) throw new ErrorRegla('Escribí qué se decidió.')
+  if (p.reunion?.cerrada) throw new ErrorRegla('Esa reunión ya está cerrada. Anotalo en la próxima.')
+  return {
+    id: nuevoId('d'),
+    reunionId: p.reunion?.id ?? null,
+    texto,
+    responsableId: p.responsableId ?? null,
+    dia: hoy,
+    creadaPor: p.creadaPor,
+    tipo: p.tipo ?? 'decision',
+  }
+}
+
+// ---------- propuestas del asistente oyente ----------
+
+export interface Cambios {
+  tareas?: Tarea[]
+  noches?: Noche[]
+  decisiones?: Decision[]
+  pagos?: Pago[]
+  propuestas: Propuesta[]
+}
+
+export function propuestasPendientes(datos: Datos): Propuesta[] {
+  return datos.propuestas.filter((p) => p.estado === 'pendiente').sort((a, b) => (a.dichoEl < b.dichoEl ? 1 : -1))
+}
+
+function cerrar(p: Propuesta, estado: Propuesta['estado'], quien: string, ahora: string): Propuesta {
+  if (p.estado !== 'pendiente') throw new ErrorRegla('Esta propuesta ya fue resuelta.')
+  return { ...p, estado, resueltaPor: quien, resueltaEl: ahora }
+}
+
+export function descartarPropuesta(p: Propuesta, quien: string, ahora: string): Cambios {
+  return { propuestas: [cerrar(p, 'descartada', quien, ahora)] }
+}
+
+/**
+ * Nada de lo que escucha el asistente entra al panel sin que un socio lo
+ * confirme. Al confirmar se aplican las mismas reglas que si lo cargara a mano.
+ */
+export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: string, ahora: string): Cambios {
+  const cerrada = cerrar(p, 'confirmada', yo.id, ahora)
+  const d = p.datos
+  const esSocio = (id: string | null | undefined): id is string => !!id && datos.socios.some((s) => s.id === id)
+  const autor = esSocio(p.dijo) ? p.dijo : yo.id
+
+  if (p.tipo === 'tarea_nueva') {
+    if (!esSocio(d.responsableId)) throw new ErrorRegla('Falta saber de quién es la tarea. Cargala a mano y descartá esta propuesta.')
+    const socio = datos.socios.find((s) => s.id === d.responsableId)!
+    const tarea = crearTarea(
+      { titulo: d.titulo || p.resumen, responsableId: socio.id, creadorId: autor, area: socio.area, fechaCompromiso: d.fecha, origen: 'oyente' },
+      ahora,
+    )
+    return { propuestas: [cerrada], tareas: [tarea] }
+  }
+
+  if (p.tipo === 'tarea_cumplida') {
+    const tarea = datos.tareas.find((t) => t.id === d.tareaId)
+    if (!tarea) throw new ErrorRegla('No encontramos la tarea a la que se refiere. Marcala a mano y descartá esta propuesta.')
+    if (tarea.estado === 'hecha') return { propuestas: [cerrada] }
+    if (esVencida(tarea, hoy)) throw new ErrorRegla('Esa tarea está vencida: se resuelve en la reunión semanal.')
+    // Solo quien tiene la tarea puede darla por hecha, aunque lo proponga el asistente.
+    return { propuestas: [cerrada], tareas: [marcarHecha(tarea, yo.id, ahora)] }
+  }
+
+  if (p.tipo === 'dato_fecha') {
+    if (!d.nocheDia || !/^\d{4}-\d{2}-\d{2}$/.test(d.nocheDia)) throw new ErrorRegla('Falta saber de qué fecha habla. Cargalo a mano en la ficha.')
+    if (!d.campo || !CAMPOS_FECHA.includes(d.campo)) throw new ErrorRegla('No sabemos qué dato de la fecha cambiar. Cargalo a mano en la ficha.')
+    const valor = (d.valor ?? '').trim()
+    if (!valor) throw new ErrorRegla('La propuesta no trae el dato. Cargalo a mano en la ficha.')
+    const noche = datos.noches.find((n) => n.dia === d.nocheDia) ?? nocheVacia(d.nocheDia)
+    let nueva: Noche
+    if (d.campo === 'line') {
+      nueva = { ...noche, line: valor.split(/\s*[,·]\s*|\s+y\s+/).filter(Boolean).map((nombre) => ({ nombre, instagram: '' })) }
+    } else if (d.campo === 'formato') {
+      nueva = { ...noche, formato: valor as Formato }
+    } else if (d.campo === 'ingreso') {
+      nueva = { ...noche, ingreso: valor as Ingreso }
+    } else if (d.campo === 'notas') {
+      nueva = { ...noche, notas: noche.notas ? `${noche.notas}\n${valor}` : valor }
+    } else {
+      nueva = { ...noche, [d.campo]: valor }
+    }
+    return { propuestas: [cerrada], noches: [nueva] }
+  }
+
+  if (p.tipo === 'decision' || p.tipo === 'aviso') {
+    const decision = crearDecision(
+      { texto: d.texto || p.resumen, reunion: reunionAbierta(datos), responsableId: esSocio(d.responsableId) ? d.responsableId : null, creadaPor: autor, tipo: p.tipo },
+      hoy,
+    )
+    return { propuestas: [cerrada], decisiones: [decision] }
+  }
+
+  // pago
+  if (!d.monto || d.monto <= 0) throw new ErrorRegla('Falta el monto del pago. Cargalo a mano y descartá esta propuesta.')
+  if (!d.aQuien?.trim()) throw new ErrorRegla('Falta saber a quién se le pagó.')
+  const pago: Pago = {
+    id: nuevoId('g'),
+    dia: d.fecha || p.dichoEl.slice(0, 10) || hoy,
+    aQuien: d.aQuien.trim(),
+    monto: Math.round(d.monto),
+    medio: d.medio ?? '',
+    pagoSocioId: esSocio(p.dijo) ? p.dijo : null,
+    unidad: d.unidad || 'yamandu',
+    nota: p.resumen,
+    propuestaId: p.id,
+    creadoPor: yo.id,
+  }
+  return { propuestas: [cerrada], pagos: [pago] }
+}

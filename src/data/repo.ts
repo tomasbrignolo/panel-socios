@@ -1,0 +1,36 @@
+import type { Datos, Socio, Tabla } from '../domain/types'
+
+export type Fila = { id: string } & Record<string, unknown>
+
+/** Dónde viven los datos. Hay dos: el navegador (para probar) y la base en la nube. */
+export interface Repo {
+  modo: 'local' | 'nube'
+  cargar(hoy: string): Promise<Datos>
+  guardar(tabla: Tabla, filas: Fila[]): Promise<void>
+  /** Avisa cuando otro socio cambió algo. Devuelve cómo dejar de escuchar. */
+  suscribir(alCambiar: () => void): () => void
+  sesion(): Promise<Socio | null>
+  ingresar(mail: string, clave: string): Promise<void>
+  /** Solo en modo local: entrar como uno de los socios, sin clave. */
+  entrarComo(socioId: string): Promise<void>
+  salir(): Promise<void>
+  /** Llegó desde un mail de invitación o de recuperación: tiene que elegir su clave antes de entrar. */
+  debeElegirClave(): boolean
+  elegirClave(clave: string): Promise<void>
+  /** Manda al mail un enlace para elegir una clave nueva. */
+  recuperar(mail: string): Promise<void>
+  /** Mensaje para mostrar al abrir, por ejemplo si el enlace del mail venció. */
+  avisoInicial(): string | null
+}
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const clave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+export async function crearRepo(): Promise<Repo> {
+  if (url && clave) {
+    const { repoNube } = await import('./supabase')
+    return repoNube(url, clave)
+  }
+  const { repoLocal } = await import('./local')
+  return repoLocal(window.localStorage)
+}

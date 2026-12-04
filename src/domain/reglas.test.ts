@@ -1,0 +1,365 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ErrorRegla,
+  abrirReunion,
+  aceptarTarea,
+  cancelarNoche,
+  cerrarReunion,
+  confirmarPropuesta,
+  descartarPropuesta,
+  crearDecision,
+  crearTarea,
+  datosFaltantes,
+  esVencida,
+  fichaCompleta,
+  generarChecklist,
+  generarNoches,
+  lunesDe,
+  marcarHecha,
+  moverNoche,
+  nocheVacia,
+  porFecha,
+  repasoReunion,
+  reprogramarAntes,
+  resolverVencida,
+  resumenSemana,
+  situacionNoche,
+  sumarDias,
+} from './reglas'
+import type { Datos, Noche, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
+
+const AHORA = '2026-11-20T10:00:00'
+const HOY = '2026-11-20' // viernes
+
+const socios: Socio[] = [
+  { id: 'tomas', nombre: 'Tomás', area: 'comunicacion', esAdmin: true },
+  { id: 'fabri', nombre: 'Fabri', area: 'operacion', esAdmin: false },
+]
+
+const plantilla: PasoPlantilla[] = [
+  { clave: 'line', titulo: 'Line cerrado', responsableId: 'fabri', area: 'agenda', dias: -14, formatos: [] },
+  { clave: 'piezas', titulo: 'Piezas publicadas', responsableId: 'tomas', area: 'comunicacion', dias: -7, formatos: [] },
+  { clave: 'ticket', titulo: 'Evento en ticketera', responsableId: 'fabri', area: 'operacion', dias: -10, formatos: ['superclub'] },
+  { clave: 'numeros', titulo: 'Números cargados', responsableId: 'fabri', area: 'finanzas', dias: 2, formatos: [] },
+]
+
+function propia(fecha: string | null = '2026-11-25'): Tarea {
+  return crearTarea(
+    { titulo: 'Publicar agenda', responsableId: 'tomas', creadorId: 'tomas', area: 'comunicacion', fechaCompromiso: fecha },
+    AHORA,
+  )
+}
+
+function nocheCompleta(dia = '2026-12-12'): Noche {
+  return {
+    ...nocheVacia(dia),
+    formato: 'superclub',
+    line: [{ nombre: 'Artista', instagram: '@artista' }],
+    horarios: '23:59 a 6',
+    ingreso: 'ticket',
+    precios: 'Lote 1',
+    pressKit: 'https://ejemplo.com/kit',
+  }
+}
+
+function datos(parcial: Partial<Datos> = {}): Datos {
+  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], ...parcial }
+}
+
+describe('fechas', () => {
+  it('suma días cruzando de mes y de año', () => {
+    expect(sumarDias('2026-11-28', 5)).toBe('2026-12-03')
+    expect(sumarDias('2026-12-31', 1)).toBe('2027-01-01')
+    expect(sumarDias('2026-12-12', -14)).toBe('2026-11-28')
+  })
+  it('encuentra el lunes de la semana, también desde un domingo', () => {
+    expect(lunesDe('2026-11-20')).toBe('2026-11-16')
+    expect(lunesDe('2026-11-22')).toBe('2026-11-16')
+    expect(lunesDe('2026-11-16')).toBe('2026-11-16')
+  })
+})
+
+describe('regla 1: el que recibe la tarea pone la fecha', () => {
+  it('una tarea propia con fecha nace en curso', () => {
+    const t = propia()
+    expect(t.estado).toBe('en_curso')
+    expect(t.fechaCompromiso).toBe('2026-11-25')
+  })
+  it('una tarea para otro nace como propuesta y sin fecha, aunque se le pase una', () => {
+    const t = crearTarea(
+      { titulo: 'Cerrar line', responsableId: 'fabri', creadorId: 'tomas', area: 'agenda', fechaCompromiso: '2026-11-22' },
+      AHORA,
+    )
+    expect(t.estado).toBe('propuesta')
+    expect(t.fechaCompromiso).toBeNull()
+  })
+  it('solo el responsable la acepta, y con fecha', () => {
+    const t = crearTarea({ titulo: 'Cerrar line', responsableId: 'fabri', creadorId: 'tomas', area: 'agenda' }, AHORA)
+    expect(() => aceptarTarea(t, 'tomas', '2026-11-22', AHORA)).toThrow(ErrorRegla)
+    expect(() => aceptarTarea(t, 'fabri', '', AHORA)).toThrow(ErrorRegla)
+    const aceptada = aceptarTarea(t, 'fabri', '2026-11-22', AHORA)
+    expect(aceptada.estado).toBe('en_curso')
+    expect(aceptada.fechaCompromiso).toBe('2026-11-22')
+  })
+  it('no acepta un título vacío', () => {
+    expect(() => crearTarea({ titulo: '   ', responsableId: 'tomas', creadorId: 'tomas', area: 'general' }, AHORA)).toThrow(ErrorRegla)
+  })
+})
+
+describe('marcar como hecha', () => {
+  it('solo quien tiene la tarea la marca', () => {
+    const t = propia()
+    expect(() => marcarHecha(t, 'fabri', AHORA)).toThrow(ErrorRegla)
+    const hecha = marcarHecha(t, 'tomas', AHORA)
+    expect(hecha.estado).toBe('hecha')
+    expect(hecha.hechaEl).toBe(HOY)
+  })
+  it('una propuesta sin fecha no se puede marcar', () => {
+    const t = crearTarea({ titulo: 'Algo', responsableId: 'fabri', creadorId: 'tomas', area: 'general' }, AHORA)
+    expect(() => marcarHecha(t, 'fabri', AHORA)).toThrow(ErrorRegla)
+  })
+})
+
+describe('regla 2: lo vencido se resuelve en reunión', () => {
+  const vencida = () => propia('2026-11-18')
+
+  it('una tarea sin fecha no cuenta como vencida', () => {
+    const t = crearTarea({ titulo: 'Algo', responsableId: 'tomas', creadorId: 'tomas', area: 'general' }, AHORA)
+    expect(t.fechaCompromiso).toBeNull()
+    expect(esVencida(t, HOY)).toBe(false)
+  })
+  it('vence al día siguiente del compromiso, no el mismo día', () => {
+    expect(esVencida(propia(HOY), HOY)).toBe(false)
+    expect(esVencida(propia('2026-11-19'), HOY)).toBe(true)
+  })
+  it('el responsable no puede correr la fecha de una vencida por su cuenta', () => {
+    expect(() => reprogramarAntes(vencida(), 'tomas', '2026-11-30', HOY, AHORA)).toThrow(/reunión/)
+  })
+  it('sí puede correr la fecha antes de que venza', () => {
+    expect(reprogramarAntes(propia(), 'tomas', '2026-11-30', HOY, AHORA).fechaCompromiso).toBe('2026-11-30')
+  })
+  it('sin reunión no se resuelve, ni siquiera siendo administrador', () => {
+    expect(() => resolverVencida(vencida(), { tipo: 'descartar', reunionId: '', por: 'tomas' }, HOY, AHORA)).toThrow(/reunión/)
+  })
+  it('en reunión se reprograma, se reasigna con fecha o se descarta', () => {
+    const r = { reunionId: 'r1', por: 'tomas' }
+    expect(resolverVencida(vencida(), { ...r, tipo: 'reprogramar', fecha: '2026-11-27' }, HOY, AHORA).fechaCompromiso).toBe('2026-11-27')
+    const pasada = resolverVencida(vencida(), { ...r, tipo: 'reasignar', responsableId: 'fabri', fecha: '2026-11-27' }, HOY, AHORA)
+    expect(pasada.responsableId).toBe('fabri')
+    expect(resolverVencida(vencida(), { ...r, tipo: 'descartar' }, HOY, AHORA).estado).toBe('descartada')
+  })
+  it('no acepta reprogramar para una fecha que ya pasó', () => {
+    expect(() =>
+      resolverVencida(vencida(), { tipo: 'reprogramar', reunionId: 'r1', por: 'tomas', fecha: '2026-11-19' }, HOY, AHORA),
+    ).toThrow(ErrorRegla)
+  })
+  it('deja anotado en el historial en qué reunión se resolvió', () => {
+    const t = resolverVencida(vencida(), { tipo: 'descartar', reunionId: 'r1', por: 'fabri' }, HOY, AHORA)
+    expect(t.historial.at(-1)).toMatchObject({ reunionId: 'r1', por: 'fabri' })
+  })
+  it('no se resuelve contra una reunión ya cerrada', () => {
+    const cerrada: Reunion = { id: 'r1', dia: HOY, asistentes: ['tomas'], cerrada: true, cerradaEl: AHORA, notas: '' }
+    expect(() => resolverVencida(vencida(), { tipo: 'descartar', reunionId: 'r1', por: 'tomas' }, HOY, AHORA, cerrada)).toThrow(/cerrada/)
+  })
+})
+
+describe('checklist de una fecha', () => {
+  it('genera los pasos que aplican al formato, en curso y con plazo relativo', () => {
+    const n = nocheCompleta('2026-12-12')
+    const pasos = generarChecklist(n, plantilla, [], AHORA)
+    expect(pasos.map((p) => p.paso)).toEqual(['line', 'piezas', 'ticket', 'numeros'])
+    expect(pasos.every((p) => p.estado === 'en_curso' && p.nocheId === n.id)).toBe(true)
+    expect(pasos.find((p) => p.paso === 'line')!.fechaCompromiso).toBe('2026-11-28')
+    expect(pasos.find((p) => p.paso === 'numeros')!.fechaCompromiso).toBe('2026-12-14')
+  })
+  it('si la fecha se carga con poca anticipación, los pasos previos vencen hoy y no nacen vencidos', () => {
+    const n = nocheCompleta('2026-11-27') // a 7 días: el line "vencía" el 13/11
+    const pasos = generarChecklist(n, plantilla, [], AHORA)
+    expect(pasos.find((p) => p.paso === 'line')!.fechaCompromiso).toBe(HOY)
+    expect(pasos.some((p) => esVencida(p, HOY))).toBe(false)
+  })
+  it('no incluye pasos de otro formato', () => {
+    const n = { ...nocheCompleta(), formato: 'el_muro' as const }
+    expect(generarChecklist(n, plantilla, [], AHORA).map((p) => p.paso)).not.toContain('ticket')
+  })
+  it('no duplica pasos que ya existen', () => {
+    const n = nocheCompleta()
+    const primera = generarChecklist(n, plantilla, [], AHORA)
+    expect(generarChecklist(n, plantilla, primera, AHORA)).toHaveLength(0)
+  })
+})
+
+describe('cambios en una fecha', () => {
+  it('al cambiar de día recalcula los pasos pendientes y no toca los hechos', () => {
+    const n = nocheCompleta('2026-12-12')
+    const pasos = generarChecklist(n, plantilla, [], AHORA)
+    const line = marcarHecha(pasos[0], 'fabri', AHORA)
+    const tareas = [line, ...pasos.slice(1)]
+    const { noche, tareas: cambiadas } = moverNoche(n, '2026-12-19', tareas, plantilla, AHORA, 'tomas')
+    expect(noche.dia).toBe('2026-12-19')
+    expect(cambiadas.map((t) => t.paso)).toEqual(['piezas', 'ticket', 'numeros'])
+    expect(cambiadas.find((t) => t.paso === 'piezas')!.fechaCompromiso).toBe('2026-12-12')
+  })
+  it('al cancelar descarta los pasos pendientes y conserva los hechos', () => {
+    const n = nocheCompleta()
+    const pasos = generarChecklist(n, plantilla, [], AHORA)
+    const tareas = [marcarHecha(pasos[0], 'fabri', AHORA), ...pasos.slice(1)]
+    const { noche, tareas: cambiadas } = cancelarNoche(n, tareas, AHORA, 'tomas')
+    expect(noche.estado).toBe('cancelada')
+    expect(cambiadas).toHaveLength(3)
+    expect(cambiadas.every((t) => t.estado === 'descartada')).toBe(true)
+  })
+})
+
+describe('estado de una fecha', () => {
+  it('la ficha está completa con formato, line, horarios, ingreso, precios y press kit', () => {
+    expect(fichaCompleta(nocheCompleta())).toBe(true)
+    expect(datosFaltantes(nocheVacia('2026-12-05'))).toEqual(['formato', 'line', 'horarios', 'sistema de ingreso', 'precios', 'press kit'])
+  })
+  it('con ingreso libre no pide precios', () => {
+    const n = { ...nocheCompleta(), ingreso: 'libre' as const, precios: '' }
+    expect(fichaCompleta(n)).toBe(true)
+  })
+  it('un nombre de artista en blanco no cuenta como line', () => {
+    const n = { ...nocheCompleta(), line: [{ nombre: '  ', instagram: '' }] }
+    expect(datosFaltantes(n)).toContain('line')
+  })
+  it('distingue sin programa, faltan cosas y lista', () => {
+    expect(situacionNoche(nocheVacia('2026-12-05'), [], HOY)).toBe('sin_programa')
+    const conAlgo = { ...nocheVacia('2026-12-05'), formato: 'club' as const }
+    expect(situacionNoche(conAlgo, [], HOY)).toBe('faltan')
+    expect(situacionNoche(nocheCompleta(), [], HOY)).toBe('lista')
+  })
+  it('una ficha completa con un paso vencido no está lista', () => {
+    const n = nocheCompleta('2026-11-28')
+    const pasos = generarChecklist(n, plantilla, [], AHORA)
+    expect(situacionNoche(n, pasos, '2026-11-22')).toBe('faltan')
+  })
+  it('una noche pasada o cancelada no reclama nada', () => {
+    expect(situacionNoche(nocheVacia('2026-11-14'), [], HOY)).toBe('realizada')
+    expect(situacionNoche({ ...nocheCompleta(), estado: 'cancelada' }, [], HOY)).toBe('cancelada')
+  })
+})
+
+describe('calendario', () => {
+  it('crea los viernes y sábados que faltan, sin duplicar', () => {
+    const existentes = [nocheVacia('2026-11-21')]
+    const nuevas = generarNoches(HOY, 2, existentes)
+    expect(nuevas.map((n) => n.dia)).toEqual(['2026-11-20', '2026-11-27', '2026-11-28'])
+    expect(generarNoches(HOY, 2, [...existentes, ...nuevas])).toHaveLength(0)
+  })
+})
+
+describe('semana y reunión', () => {
+  it('ordena las tareas sin fecha al final', () => {
+    const sinFecha = crearTarea({ titulo: 'A', responsableId: 'fabri', creadorId: 'tomas', area: 'general' }, AHORA)
+    expect([sinFecha, propia()].sort(porFecha)[1]).toBe(sinFecha)
+  })
+  it('resume la semana por socio', () => {
+    const hecha = marcarHecha(propia('2026-11-19'), 'tomas', AHORA)
+    const vencida = propia('2026-11-18')
+    const futura = propia('2026-12-10')
+    const r = resumenSemana(datos({ tareas: [hecha, vencida, futura] }), HOY)
+    const tomas = r.find((x) => x.socio.id === 'tomas')!
+    expect(tomas.total).toBe(2)
+    expect(tomas.hechas).toBe(1)
+    expect(tomas.vencidas).toBe(1)
+    expect(r.find((x) => x.socio.id === 'fabri')!.total).toBe(0)
+  })
+  it('el repaso junta cumplidas, vencidas, fechas próximas y decisiones sueltas', () => {
+    const suelta = crearDecision({ texto: 'No abrimos el 06/12', reunion: null, creadaPor: 'fabri' }, HOY)
+    const d = datos({
+      tareas: [marcarHecha(propia('2026-11-19'), 'tomas', AHORA), propia('2026-11-18')],
+      noches: [nocheVacia('2026-11-28'), nocheVacia('2027-03-06')],
+      decisiones: [suelta],
+    })
+    const r = repasoReunion(d, HOY)
+    expect(r.porSocio[0].cumplidas).toHaveLength(1)
+    expect(r.porSocio[0].vencidas).toHaveLength(1)
+    expect(r.noches.map((x) => x.noche.dia)).toEqual(['2026-11-28'])
+    expect(r.noches[0].situacion).toBe('sin_programa')
+    expect(r.fueraDeReunion).toHaveLength(1)
+  })
+  it('no abre dos reuniones a la vez', () => {
+    const r = abrirReunion(datos(), HOY)
+    expect(() => abrirReunion(datos({ reuniones: [r] }), HOY)).toThrow(ErrorRegla)
+  })
+  it('el acta la cierra el administrador, con asistentes y sin vencidas pendientes', () => {
+    const r: Reunion = { ...abrirReunion(datos(), HOY), asistentes: ['tomas', 'fabri'] }
+    expect(() => cerrarReunion(r, socios[1], datos(), HOY, AHORA)).toThrow(/administrador/)
+    expect(() => cerrarReunion({ ...r, asistentes: [] }, socios[0], datos(), HOY, AHORA)).toThrow(/quiénes/)
+    expect(() => cerrarReunion(r, socios[0], datos({ tareas: [propia('2026-11-18')] }), HOY, AHORA)).toThrow(/vencida/)
+    expect(cerrarReunion(r, socios[0], datos(), HOY, AHORA).cerrada).toBe(true)
+  })
+  it('una reunión cerrada no admite decisiones nuevas', () => {
+    const cerrada: Reunion = { id: 'r1', dia: HOY, asistentes: ['tomas'], cerrada: true, cerradaEl: AHORA, notas: '' }
+    expect(() => crearDecision({ texto: 'Algo', reunion: cerrada, creadaPor: 'tomas' }, HOY)).toThrow(/cerrada/)
+    expect(() => crearDecision({ texto: ' ', reunion: null, creadaPor: 'tomas' }, HOY)).toThrow(ErrorRegla)
+  })
+})
+
+describe('propuestas del asistente', () => {
+  const base: Propuesta = {
+    id: 'p1', tipo: 'tarea_nueva', resumen: 'Cerrar line', cita: 'yo cierro el line', dijo: 'fabri', dichoEl: '2026-11-20T10:00:00',
+    confianza: 'alta', duda: '', datos: {}, estado: 'pendiente', resueltaPor: null, resueltaEl: null, creadaEl: AHORA,
+  }
+  const tomas = socios[0]
+  const fabri = socios[1]
+
+  it('una tarea que alguien se autoasigna en el grupo entra en curso, con su fecha', () => {
+    const p = { ...base, datos: { titulo: 'Cerrar el line', responsableId: 'fabri', fecha: '2026-11-24' } }
+    const c = confirmarPropuesta(p, datos({ propuestas: [p] }), tomas, HOY, AHORA)
+    expect(c.tareas![0]).toMatchObject({ responsableId: 'fabri', creadorId: 'fabri', estado: 'en_curso', fechaCompromiso: '2026-11-24', origen: 'oyente' })
+    expect(c.propuestas[0]).toMatchObject({ estado: 'confirmada', resueltaPor: 'tomas' })
+  })
+  it('una tarea que alguien le pide a otro respeta la regla 1: queda sin fecha', () => {
+    const p = { ...base, datos: { titulo: 'Publicar agenda', responsableId: 'tomas', fecha: '2026-11-24' } }
+    const t = confirmarPropuesta(p, datos(), fabri, HOY, AHORA).tareas![0]
+    expect(t.estado).toBe('propuesta')
+    expect(t.fechaCompromiso).toBeNull()
+  })
+  it('sin responsable conocido no crea nada', () => {
+    expect(() => confirmarPropuesta({ ...base, datos: { titulo: 'Algo', responsableId: 'nadie' } }, datos(), tomas, HOY, AHORA)).toThrow(ErrorRegla)
+  })
+  it('una tarea cumplida solo la confirma quien la tiene', () => {
+    const t = propia()
+    const p: Propuesta = { ...base, tipo: 'tarea_cumplida', dijo: 'tomas', datos: { tareaId: t.id } }
+    expect(() => confirmarPropuesta(p, datos({ tareas: [t] }), fabri, HOY, AHORA)).toThrow(/Solo quien tiene/)
+    expect(confirmarPropuesta(p, datos({ tareas: [t] }), tomas, HOY, AHORA).tareas![0].estado).toBe('hecha')
+  })
+  it('una tarea vencida no se cierra por una propuesta: va a la reunión', () => {
+    const t = propia('2026-11-18')
+    const p: Propuesta = { ...base, tipo: 'tarea_cumplida', datos: { tareaId: t.id } }
+    expect(() => confirmarPropuesta(p, datos({ tareas: [t] }), tomas, HOY, AHORA)).toThrow(/reunión/)
+  })
+  it('un dato de fecha se aplica a la ficha, y crea la noche si no existía', () => {
+    const p: Propuesta = { ...base, tipo: 'dato_fecha', datos: { nocheDia: '2026-12-10', campo: 'horarios', valor: '21 a 1' } }
+    const n = confirmarPropuesta(p, datos(), tomas, HOY, AHORA).noches![0]
+    expect(n).toMatchObject({ id: 'n_2026-12-10', dia: '2026-12-10', horarios: '21 a 1' })
+  })
+  it('un line dictado se separa en artistas', () => {
+    const p: Propuesta = { ...base, tipo: 'dato_fecha', datos: { nocheDia: '2026-12-11', campo: 'line', valor: 'Tomi Poncio y Nico Masset, Zuqui' } }
+    expect(confirmarPropuesta(p, datos(), tomas, HOY, AHORA).noches![0].line.map((a) => a.nombre)).toEqual(['Tomi Poncio', 'Nico Masset', 'Zuqui'])
+  })
+  it('un dato de fecha incompleto o con un campo no permitido se rechaza', () => {
+    const mal = (d: Propuesta['datos']) => () => confirmarPropuesta({ ...base, tipo: 'dato_fecha', datos: d }, datos(), tomas, HOY, AHORA)
+    expect(mal({ campo: 'horarios', valor: '21' })).toThrow(ErrorRegla)
+    expect(mal({ nocheDia: '2026-12-10', campo: 'estado' as never, valor: 'x' })).toThrow(ErrorRegla)
+    expect(mal({ nocheDia: '2026-12-10', campo: 'horarios', valor: '  ' })).toThrow(ErrorRegla)
+  })
+  it('una decisión fuera de reunión queda suelta para la próxima', () => {
+    const p: Propuesta = { ...base, tipo: 'decision', datos: { texto: 'No abrimos el 25/12' } }
+    expect(confirmarPropuesta(p, datos(), tomas, HOY, AHORA).decisiones![0]).toMatchObject({ reunionId: null, texto: 'No abrimos el 25/12', creadaPor: 'fabri' })
+  })
+  it('un pago necesita monto y destinatario', () => {
+    const p: Propuesta = { ...base, tipo: 'pago', datos: { aQuien: 'Proveedor', monto: 500000, medio: 'transferencia' } }
+    expect(confirmarPropuesta(p, datos(), tomas, HOY, AHORA).pagos![0]).toMatchObject({ aQuien: 'Proveedor', monto: 500000, pagoSocioId: 'fabri', dia: '2026-11-20' })
+    expect(() => confirmarPropuesta({ ...p, datos: { aQuien: 'Proveedor' } }, datos(), tomas, HOY, AHORA)).toThrow(/monto/)
+    expect(() => confirmarPropuesta({ ...p, datos: { monto: 100 } }, datos(), tomas, HOY, AHORA)).toThrow(/a quién/)
+  })
+  it('una propuesta resuelta no se vuelve a aplicar', () => {
+    const d = descartarPropuesta(base, 'tomas', AHORA).propuestas[0]
+    expect(d.estado).toBe('descartada')
+    expect(() => confirmarPropuesta(d, datos(), tomas, HOY, AHORA)).toThrow(/ya fue resuelta/)
+  })
+})
