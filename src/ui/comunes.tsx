@@ -149,7 +149,7 @@ export function FilaPropuesta({ p }: { p: Propuesta }) {
   const d = p.datos
   const detalle = [
     d.responsableId && `Para ${datos.socios.find((s) => s.id === d.responsableId)?.nombre ?? d.responsableId}`,
-    d.fecha && `para el ${fechaCorta(d.fecha)}`,
+    d.fecha && `${p.tipo === 'pago' ? 'del' : 'para el'} ${fechaCorta(d.fecha)}`,
     d.nocheDia && `Fecha del ${fechaCorta(d.nocheDia)}`,
     d.campo && d.valor && `${d.campo}: ${d.valor}`,
     d.aQuien && `${d.movimiento === 'ingreso' ? 'De' : 'A'} ${d.aQuien}`,
