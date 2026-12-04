@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { ejecutarHerramienta } from '../asistente/herramientas'
 import {
   ErrorRegla,
+  crearSugerencia,
+  responderSugerencia,
   abrirReunion,
   aceptarTarea,
   cancelarNoche,
@@ -63,7 +66,7 @@ function nocheCompleta(dia = '2026-12-12'): Noche {
 }
 
 function datos(parcial: Partial<Datos> = {}): Datos {
-  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], ...parcial }
+  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], ...parcial }
 }
 
 describe('fechas', () => {
@@ -361,5 +364,49 @@ describe('propuestas del asistente', () => {
     const d = descartarPropuesta(base, 'tomas', AHORA).propuestas[0]
     expect(d.estado).toBe('descartada')
     expect(() => confirmarPropuesta(d, datos(), tomas, HOY, AHORA)).toThrow(/ya fue resuelta/)
+  })
+})
+
+describe('sugerencias para el panel', () => {
+  const tomas = socios[0]
+  const fabri = socios[1]
+  it('cualquiera anota y solo el administrador marca el estado', () => {
+    const s = crearSugerencia('  Ver los pagos de la semana  ', 'fabri', AHORA)
+    expect(s).toMatchObject({ socioId: 'fabri', texto: 'Ver los pagos de la semana', estado: 'nueva' })
+    expect(() => responderSugerencia(s, fabri, 'hecha', '', AHORA)).toThrow(/administrador/)
+    expect(responderSugerencia(s, tomas, 'hecha', 'Listo', AHORA)).toMatchObject({ estado: 'hecha', respuesta: 'Listo', resueltaEl: AHORA })
+  })
+  it('quien la escribió puede retirarla', () => {
+    const s = crearSugerencia('Algo', 'fabri', AHORA)
+    expect(responderSugerencia(s, fabri, 'descartada', '', AHORA).estado).toBe('descartada')
+  })
+  it('no acepta una sugerencia vacía', () => {
+    expect(() => crearSugerencia('   ', 'fabri', AHORA)).toThrow(ErrorRegla)
+  })
+})
+
+describe('acciones del asistente', () => {
+  const fabri = socios[1]
+  const entorno = (parcial: Partial<Datos> = {}) => ({ datos: datos(parcial), yo: fabri, hoy: HOY, ahora: AHORA })
+  it('una tarea para otro queda como propuesta sin fecha, aunque el asistente mande una', () => {
+    const r = ejecutarHerramienta('crear_tarea', { titulo: 'Revisar el aire', responsable_id: 'tomas', fecha: '2099-01-01' }, entorno())
+    expect(r.cambios.tareas![0]).toMatchObject({ responsableId: 'tomas', creadorId: 'fabri', estado: 'propuesta', fechaCompromiso: null })
+  })
+  it('no marca como hecha la tarea de otro', () => {
+    const t = crearTarea({ titulo: 'x', responsableId: 'tomas', creadorId: 'tomas', area: 'comunicacion', fechaCompromiso: '2099-01-01' }, AHORA)
+    expect(() => ejecutarHerramienta('marcar_tarea_hecha', { tarea_id: t.id }, entorno({ tareas: [t] }))).toThrow(/Solo quien tiene/)
+  })
+  it('no toca una tarea vencida fuera de la reunión', () => {
+    const t = { ...crearTarea({ titulo: 'x', responsableId: 'fabri', creadorId: 'fabri', area: 'operacion', fechaCompromiso: '2020-01-01' }, AHORA) }
+    expect(() => ejecutarHerramienta('marcar_tarea_hecha', { tarea_id: t.id }, entorno({ tareas: [t] }))).toThrow(/reunión/)
+    expect(() => ejecutarHerramienta('poner_fecha_tarea', { tarea_id: t.id, fecha: '2099-01-01' }, entorno({ tareas: [t] }))).toThrow(ErrorRegla)
+  })
+  it('rechaza formatos y acciones que no existen', () => {
+    expect(() => ejecutarHerramienta('cargar_dato_fecha', { dia: '2099-01-02', campo: 'formato', valor: 'rave' }, entorno())).toThrow(/Formato desconocido/)
+    expect(() => ejecutarHerramienta('borrar_todo', {}, entorno())).toThrow(ErrorRegla)
+  })
+  it('anota una sugerencia a nombre de quien habla', () => {
+    const r = ejecutarHerramienta('anotar_sugerencia', { texto: 'Subir remitos' }, entorno())
+    expect(r.cambios.sugerencias![0]).toMatchObject({ socioId: 'fabri', texto: 'Subir remitos' })
   })
 })

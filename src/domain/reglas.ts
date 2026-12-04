@@ -1,5 +1,5 @@
 import { CAMPOS_FECHA } from './types'
-import type { Area, Datos, Decision, Formato, Ingreso, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
+import type { Area, Datos, Decision, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Sugerencia, Tarea } from './types'
 
 /** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
 export class ErrorRegla extends Error {}
@@ -332,6 +332,30 @@ export function cancelarNoche(n: Noche, tareas: Tarea[], ahora: string, por: str
   return { noche: { ...n, estado: 'cancelada' }, tareas: cambiadas }
 }
 
+/**
+ * Todo lo que cambia al guardar la ficha de una noche: si cambió de día se mueve
+ * con sus pasos, y si ya tiene formato se generan los pasos que falten.
+ */
+export function cambiosAlGuardarNoche(n: Noche, datos: Datos, quien: string, hoy: string, ahora: string): { noches: Noche[]; tareas: Tarea[] } {
+  const original = datos.noches.find((x) => x.id === n.id)
+  let noche = n
+  let tareas: Tarea[] = []
+  let extra: Noche[] = []
+  if (original && original.dia !== n.dia) {
+    const destino = datos.noches.find((x) => x.dia === n.dia) ?? nocheVacia(n.dia)
+    if (tieneProgramar(destino)) throw new ErrorRegla('Ese día ya tiene otra fecha cargada.')
+    const movida = moverNoche({ ...n, dia: original.dia }, n.dia, datos.tareas, datos.plantilla, ahora, quien)
+    const recalculadas = new Map(movida.tareas.map((t) => [t.id, t]))
+    noche = { ...n, id: destino.id }
+    tareas = tareasDeNoche(original, datos.tareas).map((t) => ({ ...(recalculadas.get(t.id) ?? t), nocheId: destino.id }))
+    extra = [nocheVacia(original.dia)]
+  }
+  const activa = noche.estado !== 'cancelada' && noche.estado !== 'realizada' && noche.dia >= hoy
+  const resto = datos.tareas.filter((t) => !tareas.some((x) => x.id === t.id))
+  const nuevos = activa && noche.formato ? generarChecklist(noche, datos.plantilla, [...resto, ...tareas], ahora) : []
+  return { noches: [noche, ...extra], tareas: [...tareas, ...nuevos] }
+}
+
 export function nombreNoche(n: Noche): string {
   if (n.titulo.trim()) return n.titulo.trim()
   const line = n.line.map((a) => a.nombre.trim()).filter(Boolean)
@@ -562,4 +586,25 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
     creadoPor: yo.id,
   }
   return { propuestas: [cerrada], pagos: [pago] }
+}
+
+// ---------- sugerencias para el panel ----------
+
+export function crearSugerencia(texto: string, socioId: string, ahora: string): Sugerencia {
+  const limpio = texto.trim()
+  if (!limpio) throw new ErrorRegla('Escribí qué te gustaría que tenga el panel.')
+  return { id: nuevoId('s'), socioId, texto: limpio, estado: 'nueva', respuesta: '', creadaEl: ahora, resueltaEl: null }
+}
+
+/** El administrador marca en qué quedó cada sugerencia. Quien la escribió solo puede retirarla. */
+export function responderSugerencia(s: Sugerencia, quien: Socio, estado: EstadoSugerencia, respuesta: string, ahora: string): Sugerencia {
+  const retira = quien.id === s.socioId && estado === 'descartada'
+  if (!quien.esAdmin && !retira) throw new ErrorRegla('El estado de las sugerencias lo marca el administrador.')
+  const abierta = estado === 'nueva' || estado === 'en_curso'
+  return { ...s, estado, respuesta: respuesta.trim(), resueltaEl: abierta ? null : ahora }
+}
+
+export function sugerenciasOrdenadas(lista: Sugerencia[]): Sugerencia[] {
+  const peso: Record<EstadoSugerencia, number> = { en_curso: 0, nueva: 1, hecha: 2, descartada: 3 }
+  return [...lista].sort((a, b) => peso[a.estado] - peso[b.estado] || (a.creadaEl < b.creadaEl ? 1 : -1))
 }

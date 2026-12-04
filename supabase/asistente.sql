@@ -1,0 +1,47 @@
+-- Etapa 3 · Asistente del panel e Ideas. Se pega en Supabase → SQL Editor → Run, después de oyente.sql.
+-- Se puede correr más de una vez.
+
+-- Lo que el asistente sabe del negocio. El texto se carga aparte: nunca va al repositorio.
+create table if not exists contexto (
+  id text primary key,
+  texto text not null,
+  actualizado timestamptz not null default now()
+);
+alter table contexto enable row level security;
+drop policy if exists contexto_leer on contexto;
+create policy contexto_leer on contexto for select to authenticated using (yo() is not null);
+drop policy if exists contexto_admin on contexto;
+create policy contexto_admin on contexto for all to authenticated using (soy_admin()) with check (soy_admin());
+
+-- Lo que cada socio necesita del panel.
+create table if not exists sugerencias (
+  id text primary key,
+  socio_id text not null references socios(id),
+  texto text not null,
+  estado text not null default 'nueva' check (estado in ('nueva','en_curso','hecha','descartada')),
+  respuesta text not null default '',
+  creada_el text not null,
+  resuelta_el text
+);
+alter table sugerencias enable row level security;
+drop policy if exists sugerencias_leer on sugerencias;
+create policy sugerencias_leer on sugerencias for select to authenticated using (yo() is not null);
+drop policy if exists sugerencias_crear on sugerencias;
+create policy sugerencias_crear on sugerencias for insert to authenticated with check (socio_id = yo() and estado = 'nueva');
+drop policy if exists sugerencias_cambiar on sugerencias;
+create policy sugerencias_cambiar on sugerencias for update to authenticated using (yo() is not null) with check (yo() is not null);
+
+create or replace function regla_sugerencias() returns trigger language plpgsql as $$
+begin
+  if soy_admin() then return new; end if;
+  if old.socio_id = yo() and new.estado = 'descartada' and new.texto = old.texto and new.socio_id = old.socio_id then
+    return new;
+  end if;
+  raise exception 'El estado de las sugerencias lo marca el administrador.';
+end $$;
+drop trigger if exists sugerencias_reglas on sugerencias;
+create trigger sugerencias_reglas before update on sugerencias for each row execute function regla_sugerencias();
+
+do $$ begin
+  alter publication supabase_realtime add table sugerencias;
+exception when duplicate_object then null; end $$;

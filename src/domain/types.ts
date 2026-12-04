@@ -191,6 +191,27 @@ export interface Pago {
   creadoPor: string
 }
 
+export type EstadoSugerencia = 'nueva' | 'en_curso' | 'hecha' | 'descartada'
+
+export const ESTADOS_SUGERENCIA: Record<EstadoSugerencia, string> = {
+  nueva: 'Anotada',
+  en_curso: 'En camino',
+  hecha: 'Ya está en el panel',
+  descartada: 'No va por ahora',
+}
+
+/** Algo que un socio necesita del panel. Las ven todos; el administrador marca qué se va sumando. */
+export interface Sugerencia {
+  id: string
+  socioId: string
+  texto: string
+  estado: EstadoSugerencia
+  /** Comentario del administrador al resolverla. */
+  respuesta: string
+  creadaEl: string
+  resueltaEl: string | null
+}
+
 export interface Datos {
   socios: Socio[]
   tareas: Tarea[]
@@ -200,6 +221,7 @@ export interface Datos {
   decisiones: Decision[]
   propuestas: Propuesta[]
   pagos: Pago[]
+  sugerencias: Sugerencia[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias'

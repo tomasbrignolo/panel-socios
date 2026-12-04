@@ -21,6 +21,8 @@ export interface Repo {
   recuperar(mail: string): Promise<void>
   /** Mensaje para mostrar al abrir, por ejemplo si el enlace del mail venció. */
   avisoInicial(): string | null
+  /** Dónde atiende el asistente y con qué credenciales. Vacío si no está disponible. */
+  asistente(): Promise<{ url: string; cabeceras: Record<string, string> } | null>
 }
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined

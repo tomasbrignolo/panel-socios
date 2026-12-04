@@ -5,7 +5,7 @@ import type { Fila, Repo } from './repo'
 
 const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones']
 /** Tablas de etapas posteriores: si todavía no se cargaron en la base, el panel funciona igual sin ellas. */
-const OPCIONALES: Tabla[] = ['propuestas', 'pagos']
+const OPCIONALES: Tabla[] = ['propuestas', 'pagos', 'sugerencias']
 
 const aSnake = (k: string) => k.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase())
 const aCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
@@ -41,14 +41,14 @@ export function repoNube(url: string, clave: string): Repo {
   return {
     modo: 'nube',
     async cargar(hoy) {
-      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos] = await Promise.all([
+      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias] = await Promise.all([
         leer<Socio & { email?: string }>('socios'),
         ...TABLAS.map((t) => leer<never>(t)),
         ...OPCIONALES.map((t) => leer<never>(t).catch(() => [])),
       ])
       const ORDEN = ['tomas', 'fabri', 'tincho', 'berni', 'agustin']
       socios.sort((x, y) => ORDEN.indexOf(x.id) - ORDEN.indexOf(y.id))
-      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos } as unknown as Datos
+      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias } as unknown as Datos
       const nuevas = generarNoches(hoy, 8, d.noches)
       if (nuevas.length) {
         await guardar('noches', nuevas as unknown as Fila[])
@@ -87,6 +87,12 @@ export function repoNube(url: string, clave: string): Repo {
     async recuperar(mail) {
       const { error } = await sb.auth.resetPasswordForEmail(mail.trim(), { redirectTo: window.location.origin + window.location.pathname })
       if (error) throw new Error('No se pudo mandar el mail. Esperá unos minutos y probá de nuevo.')
+    },
+    async asistente() {
+      const { data } = await sb.auth.getSession()
+      const ficha = data.session?.access_token
+      if (!ficha) return null
+      return { url: `${url}/functions/v1/asistente`, cabeceras: { Authorization: `Bearer ${ficha}`, apikey: clave } }
     },
     avisoInicial: () => (enlaceVencido ? 'Ese enlace ya venció o se usó. Pedí uno nuevo con "Olvidé mi clave".' : null),
   }

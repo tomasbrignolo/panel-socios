@@ -7,3 +7,5 @@ supabase/*.local.sql
 oyente/.venv
 docs/
 oyente/com.yamandu.oyente.plist
+supabase/*.local.md
+.env.*.local

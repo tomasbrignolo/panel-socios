@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as R from '../domain/reglas'
-import type { Datos, Decision, Noche, Propuesta, Reunion, Socio, Tabla, Tarea } from '../domain/types'
+import type { Datos, Decision, EstadoSugerencia, Noche, Propuesta, Reunion, Socio, Sugerencia, Tabla, Tarea } from '../domain/types'
+import { ejecutarHerramienta } from '../asistente/herramientas'
 import { crearRepo, type Fila, type Repo } from './repo'
 
 interface Acciones {
@@ -18,6 +19,13 @@ interface Acciones {
   decidir(p: { texto: string; responsableId?: string | null; tipo?: Decision['tipo'] }): void
   confirmarPropuesta(p: Propuesta): void
   descartarPropuesta(p: Propuesta): void
+  sugerir(texto: string): void
+  responderSugerencia(s: Sugerencia, estado: EstadoSugerencia, respuesta: string): void
+  /** Ejecuta una acción pedida por el asistente con las reglas de siempre. Devuelve qué quedó hecho. */
+  herramienta(nombre: string, entrada: unknown): Promise<string>
+  /** Los datos tal como están ahora, aunque la pantalla todavía no se haya redibujado. */
+  leerDatos(): Datos
+  asistente(): ReturnType<Repo['asistente']>
   entrarComo(id: string): Promise<void>
   ingresar(mail: string, clave: string): Promise<void>
   salir(): Promise<void>
@@ -40,7 +48,7 @@ interface Contexto {
 }
 
 const Ctx = createContext<Contexto | null>(null)
-const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [] }
+const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [] }
 
 function mezclar<T extends { id: string }>(lista: T[], filas: T[]): T[] {
   const porId = new Map(filas.map((f) => [f.id, f]))
@@ -51,7 +59,12 @@ function mezclar<T extends { id: string }>(lista: T[], filas: T[]): T[] {
 
 export function ProveedorDatos({ children }: { children: ReactNode }) {
   const [repo, setRepo] = useState<Repo | null>(null)
-  const [datos, setDatos] = useState<Datos>(VACIO)
+  const [datos, verDatos] = useState<Datos>(VACIO)
+  const ultimos = useRef<Datos>(VACIO)
+  const setDatos = useCallback((d: Datos) => {
+    ultimos.current = d
+    verDatos(d)
+  }, [])
   const [yo, setYo] = useState<Socio | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -79,7 +92,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         setCargando(false)
       }
     },
-    [hoy],
+    [hoy, setDatos],
   )
 
   useEffect(() => {
@@ -99,19 +112,22 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
     const ahora = () => new Date().toISOString().slice(0, 19)
 
     /** Guarda en pantalla al instante y después en la base. Si la base lo rechaza, vuelve atrás. */
-    const guardar = (cambios: Partial<Record<Tabla, Fila[]>>) => {
-      setDatos((d) => {
-        const n = { ...d }
-        for (const [tabla, filas] of Object.entries(cambios) as [Tabla, Fila[]][]) {
-          ;(n as Record<Tabla, unknown>)[tabla] = mezclar(d[tabla] as unknown as Fila[], filas)
-        }
-        return n
-      })
+    const guardarYEsperar = async (cambios: Partial<Record<Tabla, Fila[]>>) => {
+      const n = { ...ultimos.current }
+      for (const [tabla, filas] of Object.entries(cambios) as [Tabla, Fila[]][]) {
+        ;(n as Record<Tabla, unknown>)[tabla] = mezclar(n[tabla] as unknown as Fila[], filas)
+      }
+      setDatos(n)
       if (!repo) return
-      Promise.all((Object.entries(cambios) as [Tabla, Fila[]][]).map(([t, f]) => repo.guardar(t, f))).catch((e) => {
-        avisar(e instanceof Error ? e.message : 'No se pudo guardar.')
+      try {
+        await Promise.all((Object.entries(cambios) as [Tabla, Fila[]][]).map(([t, f]) => repo.guardar(t, f)))
+      } catch (e) {
         recargar(repo)
-      })
+        throw e
+      }
+    }
+    const guardar = (cambios: Partial<Record<Tabla, Fila[]>>) => {
+      guardarYEsperar(cambios).catch((e) => avisar(e instanceof Error ? e.message : 'No se pudo guardar.'))
     }
 
     /** Corre una acción; si una regla la frena, muestra el motivo. */
@@ -142,23 +158,8 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         }),
       guardarNoche: (n) =>
         intentar(() => {
-          const original = datos.noches.find((x) => x.id === n.id)
-          let noche = n
-          let tareas: Tarea[] = []
-          let extra: Noche[] = []
-          if (original && original.dia !== n.dia) {
-            const destino = datos.noches.find((x) => x.dia === n.dia) ?? R.nocheVacia(n.dia)
-            if (R.tieneProgramar(destino)) throw new R.ErrorRegla('Ese día ya tiene otra fecha cargada.')
-            const movida = R.moverNoche({ ...n, dia: original.dia }, n.dia, datos.tareas, datos.plantilla, ahora(), yo!.id)
-            const recalculadas = new Map(movida.tareas.map((t) => [t.id, t]))
-            noche = { ...n, id: destino.id }
-            tareas = R.tareasDeNoche(original, datos.tareas).map((t) => ({ ...(recalculadas.get(t.id) ?? t), nocheId: destino.id }))
-            extra = [R.nocheVacia(original.dia)]
-          }
-          const activa = noche.estado !== 'cancelada' && noche.estado !== 'realizada' && noche.dia >= hoy
-          const resto = datos.tareas.filter((t) => !tareas.some((x) => x.id === t.id))
-          const nuevos = activa && noche.formato ? R.generarChecklist(noche, datos.plantilla, [...resto, ...tareas], ahora()) : []
-          guardar({ noches: filas([noche, ...extra]), tareas: filas([...tareas, ...nuevos]) })
+          const c = R.cambiosAlGuardarNoche(n, datos, yo!.id, hoy, ahora())
+          guardar({ noches: filas(c.noches), tareas: filas(c.tareas) })
         }),
       cancelarNoche: (n) =>
         intentar(() => {
@@ -191,6 +192,21 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
           avisar('Confirmado. Ya está en el panel.')
         }),
       descartarPropuesta: (p) => intentar(() => guardar({ propuestas: filas(R.descartarPropuesta(p, yo!.id, ahora()).propuestas) })),
+      sugerir: (texto) =>
+        intentar(() => {
+          guardar({ sugerencias: filas([R.crearSugerencia(texto, yo!.id, ahora())]) })
+          avisar('Anotada. Tomás la va a ver.')
+        }),
+      responderSugerencia: (s, estado, respuesta) =>
+        intentar(() => guardar({ sugerencias: filas([R.responderSugerencia(s, yo!, estado, respuesta, ahora())]) })),
+      herramienta: async (nombre, entrada) => {
+        if (!yo) throw new R.ErrorRegla('Primero entrá al panel.')
+        const r = ejecutarHerramienta(nombre, entrada, { datos: ultimos.current, yo, hoy, ahora: ahora() })
+        await guardarYEsperar(r.cambios as Partial<Record<Tabla, Fila[]>>)
+        return r.texto
+      },
+      leerDatos: () => ultimos.current,
+      asistente: async () => (repo ? repo.asistente() : null),
       entrarComo: async (id) => {
         if (!repo) return
         await repo.entrarComo(id)
@@ -220,7 +236,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         setYo(null)
       },
     }
-  }, [repo, datos, yo, hoy, avisar, recargar])
+  }, [repo, datos, yo, hoy, avisar, recargar, setDatos])
 
   const valor: Contexto = { datos, yo, hoy, modo: repo?.modo ?? 'local', aviso, cargando, error, eligeClave, acciones }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>

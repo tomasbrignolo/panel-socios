@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useDatos } from './data/useDatos'
 import { borrarDatosLocales } from './data/local'
 import { esVencida, reunionAbierta } from './domain/reglas'
+import { Asistente } from './ui/Asistente'
 import { FichaNoche } from './ui/FichaNoche'
+import { Ideas } from './ui/Ideas'
 import { Inicial, ir } from './ui/comunes'
 import { Fechas, Inicio, Reunion, Tareas } from './ui/pantallas'
 
@@ -127,11 +129,13 @@ export function App() {
 
   const vencidas = datos.tareas.filter((t) => esVencida(t, hoy)).length
   const hayReunion = !!reunionAbierta(datos)
+  const ideasNuevas = yo.esAdmin ? datos.sugerencias.filter((s) => s.estado === 'nueva').length : 0
   const pestanas = [
     { ruta: '', nombre: 'Inicio' },
     { ruta: 'tareas', nombre: 'Tareas', marca: vencidas || undefined },
     { ruta: 'fechas', nombre: 'Fechas' },
     { ruta: 'reunion', nombre: 'Reunión', marca: hayReunion ? '•' : undefined },
+    { ruta: 'ideas', nombre: 'Ideas', marca: ideasNuevas || undefined },
   ]
   const actual = seccion === 'fecha' ? 'fechas' : seccion ?? ''
 
@@ -163,6 +167,7 @@ export function App() {
         {seccion === 'fechas' && <Fechas />}
         {seccion === 'fecha' && parametro && <FichaNoche key={parametro} id={parametro} />}
         {seccion === 'reunion' && <Reunion />}
+        {seccion === 'ideas' && <Ideas />}
         {modo === 'local' && (
           <footer className="pie">
             Versión de prueba con datos de ejemplo guardados en este navegador.{' '}
@@ -180,6 +185,7 @@ export function App() {
         )}
       </main>
 
+      <Asistente />
       <div className="aviso-flotante" role="status" aria-live="polite">{aviso && <p>{aviso}</p>}</div>
     </div>
   )

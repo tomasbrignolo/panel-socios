@@ -1,0 +1,127 @@
+import * as R from '../domain/reglas'
+import { FORMATOS, INGRESOS, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type Propuesta, type Socio, type Sugerencia, type Tarea } from '../domain/types'
+
+export interface Entorno {
+  datos: Datos
+  yo: Socio
+  hoy: string
+  ahora: string
+}
+
+export interface Resultado {
+  cambios: { tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[] }
+  /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
+  texto: string
+}
+
+/** Acciones que piden un sí de quien habla antes de ejecutarse. */
+export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>) => string> = {
+  cancelar_fecha: (e) => `¿Cancelar la fecha del ${R.fechaCorta(String(e.dia))}? Sus pasos pendientes se descartan.`,
+}
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/
+const cadena = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+
+function dia(v: unknown, que: string): string {
+  const d = cadena(v)
+  if (!DIA.test(d) || Number.isNaN(Date.parse(d))) throw new R.ErrorRegla(`${que} tiene que venir como AAAA-MM-DD.`)
+  return d
+}
+
+/**
+ * Traduce un pedido del asistente a cambios del panel. Usa las mismas reglas que
+ * los botones: si una regla lo frena, el motivo vuelve al asistente como error.
+ */
+export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, yo, hoy, ahora }: Entorno): Resultado {
+  const e = (entrada && typeof entrada === 'object' ? entrada : {}) as Record<string, unknown>
+  const socio = (id: unknown) => datos.socios.find((s) => s.id === id)
+  const tarea = (id: unknown) => {
+    const t = datos.tareas.find((x) => x.id === id)
+    if (!t) throw new R.ErrorRegla('No existe una tarea con ese id.')
+    return t
+  }
+
+  switch (nombre) {
+    case 'crear_tarea': {
+      const para = socio(e.responsable_id)
+      if (!para) throw new R.ErrorRegla('No existe ese socio.')
+      const fecha = e.fecha ? dia(e.fecha, 'La fecha') : null
+      if (fecha && fecha < hoy) throw new R.ErrorRegla('La fecha de compromiso no puede ser anterior a hoy.')
+      const t = R.crearTarea({ titulo: cadena(e.titulo), responsableId: para.id, creadorId: yo.id, area: para.area, fechaCompromiso: fecha }, ahora)
+      const texto =
+        t.estado === 'en_curso'
+          ? `Tarea creada para ${R.fechaCorta(t.fechaCompromiso)}: "${t.titulo}" (id ${t.id}).`
+          : para.id === yo.id
+            ? `Tarea anotada sin fecha: "${t.titulo}" (id ${t.id}). Falta que le ponga fecha.`
+            : `Quedó como propuesta para ${para.nombre}: "${t.titulo}" (id ${t.id}). La fecha la pone ${para.nombre}.`
+      return { cambios: { tareas: [t] }, texto }
+    }
+    case 'marcar_tarea_hecha': {
+      const t = tarea(e.tarea_id)
+      if (R.esVencida(t, hoy)) throw new R.ErrorRegla('Esa tarea está vencida: se resuelve en la reunión semanal.')
+      return { cambios: { tareas: [R.marcarHecha(t, yo.id, ahora)] }, texto: `Marcada como hecha: "${t.titulo}".` }
+    }
+    case 'poner_fecha_tarea': {
+      const t = tarea(e.tarea_id)
+      const fecha = dia(e.fecha, 'La fecha')
+      if (fecha < hoy) throw new R.ErrorRegla('La fecha de compromiso no puede ser anterior a hoy.')
+      const nueva = t.estado === 'propuesta' ? R.aceptarTarea(t, yo.id, fecha, ahora) : R.reprogramarAntes(t, yo.id, fecha, hoy, ahora)
+      return { cambios: { tareas: [nueva] }, texto: `"${t.titulo}" quedó para ${R.fechaCorta(fecha)}.` }
+    }
+    case 'cargar_dato_fecha': {
+      const d = dia(e.dia, 'El día')
+      const campo = cadena(e.campo)
+      const valor = cadena(e.valor)
+      const noche = datos.noches.find((n) => n.dia === d) ?? R.nocheVacia(d)
+      if (noche.estado === 'cancelada') throw new R.ErrorRegla('Esa fecha está cancelada.')
+      let nueva: Noche
+      if (campo === 'line') {
+        nueva = { ...noche, line: valor.split(/\s*[,·]\s*|\s+y\s+/).filter(Boolean).map((nombre) => ({ nombre, instagram: '' })) }
+      } else if (campo === 'formato') {
+        if (valor && !(valor in FORMATOS)) throw new R.ErrorRegla(`Formato desconocido. Opciones: ${Object.keys(FORMATOS).join(', ')}.`)
+        nueva = { ...noche, formato: (valor || null) as Formato | null }
+      } else if (campo === 'ingreso') {
+        if (valor && !(valor in INGRESOS)) throw new R.ErrorRegla(`Ingreso desconocido. Opciones: ${Object.keys(INGRESOS).join(', ')}.`)
+        nueva = { ...noche, ingreso: (valor || null) as Ingreso | null }
+      } else if (campo === 'notas') {
+        nueva = { ...noche, notas: valor && noche.notas ? `${noche.notas}\n${valor}` : valor }
+      } else if (campo === 'titulo' || campo === 'horarios' || campo === 'precios') {
+        nueva = { ...noche, [campo]: valor }
+      } else {
+        throw new R.ErrorRegla('Ese dato de la fecha no se puede cargar desde el chat.')
+      }
+      const c = R.cambiosAlGuardarNoche(nueva, datos, yo.id, hoy, ahora)
+      const pasos = c.tareas.length ? ` Se generaron ${c.tareas.length} pasos de preparación.` : ''
+      return { cambios: c, texto: `Ficha del ${R.fechaCorta(d)} actualizada (${campo}).${pasos}` }
+    }
+    case 'cancelar_fecha': {
+      const d = dia(e.dia, 'El día')
+      const noche = datos.noches.find((n) => n.dia === d)
+      if (!noche || !R.tieneProgramar(noche)) throw new R.ErrorRegla('Ese día no tiene una fecha cargada.')
+      const c = R.cancelarNoche(noche, datos.tareas, ahora, yo.id)
+      return { cambios: { noches: [c.noche], tareas: c.tareas }, texto: `Fecha del ${R.fechaCorta(d)} cancelada.` }
+    }
+    case 'anotar_decision': {
+      const responsable = socio(e.responsable_id)?.id ?? null
+      const tipo = e.tipo === 'aviso' ? 'aviso' : 'decision'
+      const reunion = R.reunionAbierta(datos)
+      const dec = R.crearDecision({ texto: cadena(e.texto), reunion, responsableId: responsable, creadaPor: yo.id, tipo }, hoy)
+      return {
+        cambios: { decisiones: [dec] },
+        texto: reunion ? 'Anotado en el acta de la reunión abierta.' : 'Anotado. Va a aparecer en el repaso de la próxima reunión.',
+      }
+    }
+    case 'resolver_propuesta': {
+      const p = datos.propuestas.find((x) => x.id === e.propuesta_id)
+      if (!p) throw new R.ErrorRegla('No existe una propuesta con ese id.')
+      if (e.accion === 'descartar') return { cambios: R.descartarPropuesta(p, yo.id, ahora), texto: `Descartada: "${p.resumen}".` }
+      return { cambios: R.confirmarPropuesta(p, datos, yo, hoy, ahora), texto: `Confirmada y cargada en el panel: "${p.resumen}".` }
+    }
+    case 'anotar_sugerencia': {
+      const s = R.crearSugerencia(cadena(e.texto), yo.id, ahora)
+      return { cambios: { sugerencias: [s] }, texto: 'Anotada en Ideas. Tomás la va a ver ahí.' }
+    }
+    default:
+      throw new R.ErrorRegla('El panel no conoce esa acción.')
+  }
+}

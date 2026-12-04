@@ -5,7 +5,9 @@ import { SOCIOS, datosIniciales } from './seed'
 
 const CLAVE = 'yamandu-panel-v2'
 const CLAVE_YO = 'yamandu-panel-yo'
-const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos']
+const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos', 'sugerencias']
+/** Tablas que se sumaron después: si faltan en datos guardados antes, arrancan vacías. */
+const NUEVAS: Tabla[] = ['sugerencias']
 
 type Guardado = Pick<Datos, Tabla>
 
@@ -15,6 +17,7 @@ function leer(almacen: Storage): Guardado | null {
     if (!crudo) return null
     const d = JSON.parse(crudo)
     if (!d || typeof d !== 'object') return null
+    for (const t of NUEVAS) if (d[t] === undefined) d[t] = []
     for (const t of TABLAS) if (!Array.isArray(d[t])) return null
     return d as Guardado
   } catch {
@@ -78,6 +81,12 @@ export function repoLocal(almacen: Storage): Repo {
     async elegirClave() {},
     async recuperar() {},
     avisoInicial: () => null,
+    async asistente() {
+      // Solo para probar en la computadora de quien desarrolla.
+      const url = import.meta.env.VITE_ASISTENTE_URL as string | undefined
+      const id = almacen.getItem(CLAVE_YO)
+      return url && id ? { url, cabeceras: { 'X-Socio-Prueba': id } } : null
+    },
   }
 }
 
