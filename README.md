@@ -24,7 +24,7 @@ Estos pasos los hace Tomás una sola vez.
 2. **Cargar la estructura.** Pegar `supabase/schema.sql` entero en *SQL Editor* y tocar *Run*. Después hacer lo mismo con `supabase/socios.local.sql`, que tiene los mails reales y no se sube a GitHub.
 3. **Crear los usuarios.** En *Authentication → Users → Add user*, crear uno por socio con el mismo mail que se puso en el paso 2. Cada uno después cambia su clave.
 4. **Subir el código a GitHub.** Crear un repositorio y subir esta carpeta.
-5. **Conectar la web con la base.** En el repositorio, *Settings → Secrets and variables → Actions → Variables*, crear `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con los dos valores que da Supabase en *Project Settings → API*.
+5. **Conectar la web con la base.** Poner en `.env.production` la *Project URL* y la clave *anon public* que da Supabase en *Project Settings → API*.
 6. **Activar la publicación.** En *Settings → Pages*, elegir *GitHub Actions*. Cada vez que se sube un cambio, se publica solo.
 
 La clave `anon` de Supabase puede estar a la vista: los datos están protegidos por usuario en la base (`schema.sql`).
