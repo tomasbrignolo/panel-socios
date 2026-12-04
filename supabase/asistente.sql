@@ -60,3 +60,23 @@ drop policy if exists memoria_crear on memoria;
 create policy memoria_crear on memoria for insert to authenticated with check (socio_id = yo());
 drop policy if exists memoria_admin on memoria;
 create policy memoria_admin on memoria for all to authenticated using (soy_admin()) with check (soy_admin());
+
+-- El consejo que Yamandú le deja al equipo cada día. Uno por día; lo guarda el primero que entra.
+create table if not exists consejos (
+  id text primary key,
+  dia text not null unique,
+  texto text not null,
+  socio_id text not null references socios(id),
+  creado_el text not null
+);
+alter table consejos enable row level security;
+drop policy if exists consejos_leer on consejos;
+create policy consejos_leer on consejos for select to authenticated using (yo() is not null);
+drop policy if exists consejos_crear on consejos;
+create policy consejos_crear on consejos for insert to authenticated with check (socio_id = yo());
+drop policy if exists consejos_admin on consejos;
+create policy consejos_admin on consejos for all to authenticated using (soy_admin()) with check (soy_admin());
+
+do $$ begin
+  alter publication supabase_realtime add table consejos;
+exception when duplicate_object then null; end $$;

@@ -66,7 +66,7 @@ function nocheCompleta(dia = '2026-12-12'): Noche {
 }
 
 function datos(parcial: Partial<Datos> = {}): Datos {
-  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], ...parcial }
+  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], ...parcial }
 }
 
 describe('fechas', () => {

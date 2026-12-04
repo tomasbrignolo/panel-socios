@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { pedir } from '../asistente/cliente'
+import { estadoDelPanel } from '../asistente/estado'
 import { useDatos } from '../data/useDatos'
 import {
   esVencida,
@@ -55,6 +57,47 @@ export function FilaNoche({ n }: { n: Noche }) {
   )
 }
 
+let pidiendoConsejo = false
+
+/** Lo que Yamandú le aconseja al equipo hoy. Lo pide el primero que entra cada día y queda para los cinco. */
+function Aconseja() {
+  const { datos, yo, hoy, cargando, acciones } = useDatos()
+  const [esperando, setEsperando] = useState(false)
+  const deHoy = datos.consejos.find((c) => c.dia === hoy)
+
+  useEffect(() => {
+    if (!yo || cargando || deHoy || pidiendoConsejo) return
+    pidiendoConsejo = true
+    setEsperando(true)
+    ;(async () => {
+      try {
+        const destino = await acciones.asistente()
+        if (!destino) return
+        const r = await pedir(destino, [{ role: 'user', content: '[Consejo del día] Escribí lo que va a leer todo el equipo hoy en Inicio.' }], estadoDelPanel(acciones.leerDatos(), hoy), hoy)
+        const texto = r.contenido.filter((b) => b.type === 'text').map((b) => String((b as { text?: unknown }).text ?? '').trim()).join('\n').trim()
+        if (texto) await acciones.guardarConsejo(texto)
+      } catch {
+        // Sin consejo hoy: Inicio se ve igual que siempre.
+      } finally {
+        pidiendoConsejo = false
+        setEsperando(false)
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yo?.id, cargando, deHoy?.id, hoy])
+
+  if (!deHoy && !esperando) return null
+  return (
+    <section className="aconseja" aria-label="Yamandú aconseja">
+      <span className="asistente-cara" aria-hidden><img src={`${import.meta.env.BASE_URL}yamandu.svg`} alt="" width="26" height="26" /></span>
+      <div>
+        <h2>Yamandú aconseja</h2>
+        {deHoy ? deHoy.texto.split('\n').filter((l) => l.trim()).map((l, i) => <p key={i}>{l}</p>) : <p className="nota">Mirando cómo viene el día…</p>}
+      </div>
+    </section>
+  )
+}
+
 export function Inicio() {
   const { datos, yo, hoy } = useDatos()
   const semana = resumenSemana(datos, hoy)
@@ -77,6 +120,8 @@ export function Inicio() {
           {sinPrograma > 0 && ` ${sinPrograma === 1 ? 'Hay 1 noche sin programa' : `Hay ${sinPrograma} noches sin programa`} en las próximas tres semanas.`}
         </p>
       </header>
+
+      <Aconseja />
 
       {escuchado.length > 0 && (
         <Seccion titulo={`El asistente escuchó (${escuchado.length})`}>

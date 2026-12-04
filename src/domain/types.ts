@@ -220,6 +220,15 @@ export interface Recuerdo {
   creadaEl: string
 }
 
+/** El consejo que Yamandú le deja al equipo cada día en Inicio. Uno por día. */
+export interface Consejo {
+  id: string
+  dia: string
+  texto: string
+  socioId: string
+  creadoEl: string
+}
+
 export interface Datos {
   socios: Socio[]
   tareas: Tarea[]
@@ -231,6 +240,7 @@ export interface Datos {
   pagos: Pago[]
   sugerencias: Sugerencia[]
   memoria: Recuerdo[]
+  consejos: Consejo[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos'

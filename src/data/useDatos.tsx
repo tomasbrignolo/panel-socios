@@ -25,6 +25,8 @@ interface Acciones {
   herramienta(nombre: string, entrada: unknown): Promise<string>
   /** Los datos tal como están ahora, aunque la pantalla todavía no se haya redibujado. */
   leerDatos(): Datos
+  /** Guarda el consejo del día para el equipo. Si otro socio ya lo guardó, queda el suyo. */
+  guardarConsejo(texto: string): Promise<void>
   asistente(): ReturnType<Repo['asistente']>
   entrarComo(id: string): Promise<void>
   ingresar(mail: string, clave: string): Promise<void>
@@ -48,7 +50,7 @@ interface Contexto {
 }
 
 const Ctx = createContext<Contexto | null>(null)
-const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [] }
+const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [] }
 
 function mezclar<T extends { id: string }>(lista: T[], filas: T[]): T[] {
   const porId = new Map(filas.map((f) => [f.id, f]))
@@ -206,6 +208,14 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         return r.texto
       },
       leerDatos: () => ultimos.current,
+      guardarConsejo: async (texto) => {
+        if (!yo || ultimos.current.consejos.some((c) => c.dia === hoy)) return
+        try {
+          await guardarYEsperar({ consejos: filas([{ id: `consejo-${hoy}`, dia: hoy, texto, socioId: yo.id, creadoEl: ahora() }]) })
+        } catch {
+          // Otro socio llegó primero: recargar ya trajo el suyo.
+        }
+      },
       asistente: async () => (repo ? repo.asistente() : null),
       entrarComo: async (id) => {
         if (!repo) return

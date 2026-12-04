@@ -11,6 +11,24 @@ interface Burbuja {
 
 const IDEAS = ['¿Qué tengo esta semana?', '¿Qué falta para la próxima fecha?', '¿Cómo funciona la reunión?']
 const MAX_VUELTAS = 8
+const CARA = `${import.meta.env.BASE_URL}yamandu.svg`
+const claveCharla = (id: string) => `yamandu-charla-${id}`
+const clavePresentado = (id: string) => `yamandu-presentado-${id}`
+
+interface Guardado {
+  dia: string
+  burbujas: Burbuja[]
+  historial: Mensaje[]
+}
+
+function leerCharla(id: string, hoy: string): Guardado | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(claveCharla(id)) ?? 'null') as Guardado | null
+    return g && g.dia === hoy ? g : null
+  } catch {
+    return null
+  }
+}
 
 /** Chat al costado: responde con lo que hay en el panel y carga cosas con las reglas de siempre. */
 export function Asistente() {
@@ -20,6 +38,7 @@ export function Asistente() {
   const [burbujas, setBurbujas] = useState<Burbuja[]>([])
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
+  const [nuevo, setNuevo] = useState(false)
   const [pregunta, setPregunta] = useState<{ texto: string; responder: (si: boolean) => void } | null>(null)
   const historial = useRef<Mensaje[]>([])
   const fondo = useRef<HTMLDivElement>(null)
@@ -30,6 +49,29 @@ export function Asistente() {
     // Solo cambia cuando entra otro socio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yo?.id])
+
+  // Yamandú habla primero: una vez por día, apenas entra cada socio. La charla del día se conserva.
+  useEffect(() => {
+    if (!yo || !disponible) return
+    const guardada = leerCharla(yo.id, hoy)
+    if (guardada) {
+      historial.current = guardada.historial
+      setBurbujas(guardada.burbujas)
+      return
+    }
+    historial.current = []
+    setBurbujas([])
+    const primera = !localStorage.getItem(clavePresentado(yo.id))
+    enviar(
+      `[Apertura del día] ${yo.nombre} acaba de entrar al panel y todavía no te escribió. ${primera ? 'Es la primera vez que hablan.' : 'Ya se conocen.'}`,
+      true,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yo?.id, disponible, hoy])
+
+  useEffect(() => {
+    if (abierto) setNuevo(false)
+  }, [abierto, burbujas])
 
   useEffect(() => {
     fondo.current?.scrollTo({ top: fondo.current.scrollHeight, behavior: 'smooth' })
@@ -48,11 +90,25 @@ export function Asistente() {
   const decir = (b: Burbuja) => setBurbujas((x) => [...x, b])
   const confirmar = (t: string) => new Promise<boolean>((resolver) => setPregunta({ texto: t, responder: resolver }))
 
-  async function enviar(mensaje: string) {
+  function guardarCharla(hist: Mensaje[]) {
+    setBurbujas((bs) => {
+      try {
+        localStorage.setItem(claveCharla(yo!.id), JSON.stringify({ dia: hoy, burbujas: bs, historial: hist } satisfies Guardado))
+      } catch {
+        // Sin lugar para guardar: la charla sigue, solo no se conserva.
+      }
+      return bs
+    })
+  }
+
+  /** `apertura`: lo manda el panel, no el socio. No se muestra y, si falla, no molesta. */
+  async function enviar(mensaje: string, apertura = false) {
     const limpio = mensaje.trim()
     if (!limpio || pensando) return
-    setTexto('')
-    decir({ de: 'yo', texto: limpio })
+    if (!apertura) {
+      setTexto('')
+      decir({ de: 'yo', texto: limpio })
+    }
     setPensando(true)
     const hist: Mensaje[] = [...historial.current, { role: 'user', content: limpio }]
     try {
@@ -71,6 +127,7 @@ export function Asistente() {
         const resultados: Bloque[] = []
         for (const u of usos) {
           try {
+            if (apertura && u.name !== 'recordar') throw new Error('En la apertura no se carga nada.')
             const duda = PIDEN_CONFIRMAR[u.name]?.(u.input)
             if (duda && !(await confirmar(duda))) {
               resultados.push({ type: 'tool_result', tool_use_id: u.id, content: 'Quien habla dijo que no. No se hizo.', is_error: true })
@@ -89,8 +146,14 @@ export function Asistente() {
         hist.push({ role: 'user', content: resultados })
       }
       historial.current = hist
+      guardarCharla(hist)
+      if (apertura) {
+        localStorage.setItem(clavePresentado(yo!.id), '1')
+        setNuevo(true)
+      }
     } catch (e) {
-      decir({ de: 'error', texto: e instanceof Error ? e.message : 'El asistente no pudo responder.' })
+      if (apertura) return
+      decir({ de: 'error', texto: e instanceof Error ? e.message : 'Yamandú no pudo responder.' })
       // Si quedó una acción a medias, la conversación se retoma desde el último punto sano.
     } finally {
       setPensando(false)
@@ -101,22 +164,25 @@ export function Asistente() {
   function nueva() {
     historial.current = []
     setBurbujas([])
+    localStorage.removeItem(claveCharla(yo!.id))
     campo.current?.focus()
   }
 
   return (
     <>
       {!abierto && (
-        <button className="asistente-boton" onClick={() => setAbierto(true)} aria-label="Abrir el asistente">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden><path fill="currentColor" d="M12 3c5 0 9 3.4 9 7.7s-4 7.6-9 7.6c-.9 0-1.8-.1-2.6-.3L5 20.6l.9-3.7C4.1 15.5 3 13.2 3 10.7 3 6.4 7 3 12 3Z" /></svg>
+        <button className="asistente-boton" onClick={() => setAbierto(true)} aria-label="Hablar con Yamandú">
+          <img src={CARA} alt="" width="40" height="40" />
+          {nuevo && <span className="asistente-aviso" aria-label="Yamandú te dejó un mensaje" />}
         </button>
       )}
       {abierto && (
-        <aside className="asistente" aria-label="Asistente">
+        <aside className="asistente" aria-label="Yamandú">
           <header>
-            <b>Asistente</b>
+            <span className="asistente-cara" aria-hidden><img src={CARA} alt="" width="26" height="26" /></span>
+            <b>Yamandú</b>
             {burbujas.length > 0 && <button className="enlace" onClick={nueva} disabled={pensando}>Empezar de nuevo</button>}
-            <button className="asistente-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar el asistente">×</button>
+            <button className="asistente-cerrar" onClick={() => setAbierto(false)} aria-label="Cerrar">×</button>
           </header>
           <div className="asistente-charla" ref={fondo} aria-live="polite">
             {burbujas.length === 0 && (
@@ -146,8 +212,8 @@ export function Asistente() {
             <textarea
               ref={campo}
               rows={1}
-              placeholder="Escribile al asistente"
-              aria-label="Mensaje para el asistente"
+              placeholder="Escribile a Yamandú"
+              aria-label="Mensaje para Yamandú"
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               onKeyDown={(e) => {
