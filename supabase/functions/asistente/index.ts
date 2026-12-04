@@ -47,8 +47,13 @@ Deno.serve(async (req) => {
     return responder({ error: 'Pedido mal formado.' }, 400)
   }
 
-  const { data: filas } = await sb.from('contexto').select('texto').order('id')
-  const contexto = (filas ?? []).map((f) => f.texto).join('\n\n')
+  // Lo fijo va siempre; los apuntes de WhatsApp (id "wa_AAAA-MM-DD_...") vencen a los 45 días.
+  const { data: filas } = await sb.from('contexto').select('id,texto').order('id')
+  const limite = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10)
+  const contexto = (filas ?? [])
+    .filter((f) => !f.id.startsWith('wa_') || f.id.slice(3, 13) >= limite)
+    .map((f) => f.texto)
+    .join('\n\n')
 
   const clave = Deno.env.get('ANTHROPIC_API_KEY')
   if (!clave) return responder({ error: 'Falta configurar la clave del asistente.' }, 500)

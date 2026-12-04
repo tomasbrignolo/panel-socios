@@ -80,3 +80,7 @@ create policy consejos_admin on consejos for all to authenticated using (soy_adm
 do $$ begin
   alter publication supabase_realtime add table consejos;
 exception when duplicate_object then null; end $$;
+
+-- El oyente de WhatsApp le deja apuntes a Yamandú: solo puede agregar filas "wa_...", no leer ni cambiar nada.
+drop policy if exists contexto_oyente on contexto;
+create policy contexto_oyente on contexto for insert to authenticated with check (es_oyente() and id like 'wa\_%');

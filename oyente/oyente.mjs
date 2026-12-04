@@ -182,7 +182,9 @@ En cada propuesta:
 - "cita" son las palabras textuales de ese mensaje, cortas, para que el socio reconozca de dónde salió.
 - "resumen" es una oración en castellano rioplatense, neutra, sin juzgar a nadie.
 - Nunca incluyas claves, datos bancarios, documentos ni mails, aunque aparezcan.
-- Los campos que no correspondan al tipo van en null.`
+- Los campos que no correspondan al tipo van en null.
+
+Aparte de las propuestas, devolvé "novedades": lo que conviene que el agente del panel (Yamandú, que aconseja a los cinco socios) sepa de este tramo aunque no sea una propuesta. Son apuntes de contexto, no pasan por confirmación y los pueden terminar conociendo los cinco. Entre cero y ocho líneas, cada una un hecho suelto que se entienda sin leer el chat: cómo viene una fecha (ventas, público, problemas), números del negocio, acuerdos o negociaciones con artistas, proveedores y sponsors, problemas del local, quién quedó en hacer qué, temas que se repiten sin resolverse. Nombrá a quien lo dijo cuando importe. Si el dato sale de un audio, aclarálo ("según audio"). No pongas charla social, nada de la vida privada de nadie, nada de terceros que no tenga que ver con el negocio, ni claves, datos bancarios, documentos o mails. Si el tramo no deja nada que valga la pena, lista vacía.`
 
 async function proponer(tramo, panel, hoy, grupo) {
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
@@ -209,7 +211,7 @@ async function proponer(tramo, panel, hoy, grupo) {
     medio: z.string().nullable(),
     unidad: z.enum(['yamandu', 'obra', 'almas', 'russell', 'palta']).nullable(),
   })
-  const Salida = z.object({ propuestas: z.array(Propuesta) })
+  const Salida = z.object({ propuestas: z.array(Propuesta), novedades: z.array(z.string()) })
 
   const contenido = [
     `Hoy es ${hoy}.`,
@@ -233,7 +235,7 @@ async function proponer(tramo, panel, hoy, grupo) {
   })
   if (respuesta.stop_reason === 'refusal') throw new Error('Claude no procesó este tramo. Se reintenta en la próxima corrida.')
   if (!respuesta.parsed_output) throw new Error(`Respuesta sin formato válido (${respuesta.stop_reason}).`)
-  return { propuestas: respuesta.parsed_output.propuestas, uso: respuesta.usage }
+  return { propuestas: respuesta.parsed_output.propuestas, novedades: respuesta.parsed_output.novedades ?? [], uso: respuesta.usage }
 }
 
 /** Convierte lo que devolvió Claude en filas del panel, atadas al mensaje real que las originó. */
@@ -263,6 +265,18 @@ export function aFilas(propuestas, tramo, ahora) {
       creada_el: ahora,
     }]
   })
+}
+
+/** Los apuntes de un tramo como una fila de contexto. El id arranca con la fecha para poder vencerlos. */
+export function aContexto(novedades, tramo, grupo) {
+  const lineas = (novedades ?? []).map((n) => limpiar(String(n)).replace(/\s+/g, ' ').trim()).filter((n) => n && !n.startsWith('[mensaje omitido')).slice(0, 8)
+  if (!lineas.length || !tramo.length) return null
+  const desde = tramo[0].cuando.slice(0, 10)
+  const hasta = tramo.at(-1).cuando.slice(0, 10)
+  return {
+    id: `wa_${hasta}_${tramo.at(-1).pk}`,
+    texto: `Del grupo de WhatsApp "${grupo}", ${desde === hasta ? `el ${desde}` : `del ${desde} al ${hasta}`}:\n${lineas.map((l) => `- ${l}`).join('\n')}`,
+  }
 }
 
 // ---------- corrida ----------
@@ -304,16 +318,22 @@ async function correr() {
     sb ??= await conectarPanel()
     // Se vuelve a leer en cada grupo, para que vea lo que se propuso recién desde el grupo anterior.
     panel = await estadoDelPanel(sb, hoy)
-    const { propuestas, uso } = await proponer(tramo, panel, hoy, grupo)
+    const { propuestas, novedades, uso } = await proponer(tramo, panel, hoy, grupo)
     const filas = aFilas(propuestas, tramo, new Date().toISOString().slice(0, 19))
     if (filas.length) {
       const { error } = await sb.from('propuestas').upsert(filas, { onConflict: 'id', ignoreDuplicates: true })
       if (error) throw new Error(`No se pudieron guardar las propuestas: ${error.message}`)
     }
+    // Lo que Yamandú debería saber de este tramo. Si no se puede guardar, las propuestas igual quedaron.
+    const apuntes = aContexto(novedades, tramo, grupo)
+    if (apuntes) {
+      const { error } = await sb.from('contexto').insert(apuntes)
+      if (error) log(`   No se pudieron guardar las novedades para Yamandú: ${error.message}`)
+    }
     // Recién acá avanza el marcador de este grupo: si algo falló antes, el tramo se vuelve a leer la próxima vez.
     marcas[grupo] = mensajes.at(-1).pk
     writeFileSync(ESTADO, JSON.stringify({ ultimoPk: marcas, ultimaCorrida: new Date().toISOString() }))
-    log(`   ${filas.length} propuestas cargadas. Uso: ${uso.input_tokens} de entrada, ${uso.output_tokens} de salida.`)
+    log(`   ${filas.length} propuestas cargadas, ${apuntes ? novedades.length : 0} novedades para Yamandú. Uso: ${uso.input_tokens} de entrada, ${uso.output_tokens} de salida.`)
     if (mensajes.length === MAX_MENSAJES) log('   Quedan más mensajes: se procesan en la próxima corrida.')
   }
 
