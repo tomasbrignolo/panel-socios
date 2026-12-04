@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { useDatos } from '../data/useDatos'
-import { estadoDe, fechaCorta, resumenPlata, sumarDias, tipoDe } from '../domain/reglas'
+import { estadoDe, fechaCorta, propuestasPendientes, resumenPlata, sumarDias, tipoDe } from '../domain/reglas'
 import type { Pago } from '../domain/types'
-import { Seccion, Vacio } from './comunes'
+import { FilaPropuesta, Seccion, Vacio } from './comunes'
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`
 const ARCHIVOS = 'image/*,application/pdf'
@@ -12,6 +12,7 @@ export function Plata() {
   const { datos, hoy } = useDatos()
   const [ver, setVer] = useState<'todo' | 'egreso' | 'ingreso'>('todo')
   const r = resumenPlata(datos.pagos, hoy)
+  const delGrupo = propuestasPendientes(datos).filter((p) => p.tipo === 'pago')
   const hechos = r.hechos.filter((p) => ver === 'todo' || tipoDe(p) === ver)
 
   return (
@@ -29,6 +30,13 @@ export function Plata() {
         <p><span>Salió este mes</span><b>{pesos(r.salioEsteMes)}</b></p>
       </div>
       <p className="nota">Suma solo lo cargado acá. No reemplaza el tablero de finanzas ni el arqueo de caja.</p>
+
+      {delGrupo.length > 0 && (
+        <Seccion titulo={`De los grupos, para confirmar (${delGrupo.length})`}>
+          <p className="nota">Salió de los grupos de WhatsApp y de los remitos y facturas que se mandan ahí. No suma hasta que alguien lo confirme.</p>
+          <ul className="lista">{delGrupo.map((p) => <FilaPropuesta key={p.id} p={p} />)}</ul>
+        </Seccion>
+      )}
 
       <Seccion titulo="Cargar un movimiento">
         <Nuevo />

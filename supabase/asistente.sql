@@ -100,3 +100,7 @@ drop policy if exists comprobantes_ver on storage.objects;
 create policy comprobantes_ver on storage.objects for select to authenticated using (bucket_id = 'comprobantes' and yo() is not null);
 drop policy if exists comprobantes_subir on storage.objects;
 create policy comprobantes_subir on storage.objects for insert to authenticated with check (bucket_id = 'comprobantes' and yo() is not null);
+
+-- El oyente sube los remitos, facturas y comprobantes que llegan por WhatsApp, solo a su carpeta.
+drop policy if exists comprobantes_oyente on storage.objects;
+create policy comprobantes_oyente on storage.objects for insert to authenticated with check (bucket_id = 'comprobantes' and es_oyente() and name like 'wa/%');

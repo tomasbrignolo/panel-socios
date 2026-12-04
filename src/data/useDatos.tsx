@@ -26,7 +26,7 @@ interface Acciones {
   cerrarMovimiento(p: Pago): void
   adjuntarComprobante(p: Pago, archivo: File): Promise<void>
   /** Dirección temporal para ver un comprobante. */
-  comprobante(p: Pago): Promise<string>
+  comprobante(p: { comprobante?: string | null }): Promise<string>
   /** Ejecuta una acción pedida por el asistente con las reglas de siempre. Devuelve qué quedó hecho. */
   herramienta(nombre: string, entrada: unknown): Promise<string>
   /** Los datos tal como están ahora, aunque la pantalla todavía no se haya redibujado. */

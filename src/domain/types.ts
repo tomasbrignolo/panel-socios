@@ -158,6 +158,12 @@ export interface DatosPropuesta {
   monto?: number | null
   medio?: string | null
   unidad?: string | null
+  /** Para un movimiento de plata: si sale o entra, y si ya se hizo. */
+  movimiento?: 'egreso' | 'ingreso' | null
+  estadoPago?: 'hecho' | 'pendiente' | null
+  vence?: string | null
+  comprobante?: string | null
+  comprobanteNombre?: string | null
 }
 
 /** Algo que el asistente entendió del grupo. No entra al panel hasta que un socio lo confirma. */

@@ -152,13 +152,31 @@ export function FilaPropuesta({ p }: { p: Propuesta }) {
     d.fecha && `para el ${fechaCorta(d.fecha)}`,
     d.nocheDia && `Fecha del ${fechaCorta(d.nocheDia)}`,
     d.campo && d.valor && `${d.campo}: ${d.valor}`,
-    d.aQuien && `A ${d.aQuien}`,
+    d.aQuien && `${d.movimiento === 'ingreso' ? 'De' : 'A'} ${d.aQuien}`,
     d.monto && `$${d.monto.toLocaleString('es-AR')}`,
     d.medio,
+    d.estadoPago === 'pendiente' && (d.vence ? `vence el ${fechaCorta(d.vence)}` : 'sin fecha de pago'),
   ].filter(Boolean)
+  const rotulo =
+    p.tipo !== 'pago'
+      ? TIPOS_PROPUESTA[p.tipo]
+      : d.movimiento === 'ingreso'
+        ? d.estadoPago === 'pendiente' ? 'A cobrar' : 'Ingreso'
+        : d.estadoPago === 'pendiente' ? 'A pagar' : 'Egreso'
+  async function verAdjunto() {
+    const pestana = window.open('', '_blank')
+    try {
+      const u = await acciones.comprobante(d)
+      if (pestana) pestana.location.href = u
+      else window.location.href = u
+    } catch (e) {
+      pestana?.close()
+      acciones.avisar(e instanceof Error ? e.message : 'No se pudo abrir el adjunto.')
+    }
+  }
   return (
     <li className={`propuesta ${p.confianza}`}>
-      <span className="propuesta-tipo">{TIPOS_PROPUESTA[p.tipo]}{p.confianza === 'a_confirmar' && ' · con dudas'}</span>
+      <span className="propuesta-tipo">{rotulo}{p.confianza === 'a_confirmar' && ' · con dudas'}</span>
       <b>{p.resumen}</b>
       {detalle.length > 0 && <small>{detalle.join(' · ')}</small>}
       {p.cita && (
@@ -171,6 +189,7 @@ export function FilaPropuesta({ p }: { p: Propuesta }) {
       <div className="renglon">
         <button className="boton primario" onClick={() => acciones.confirmarPropuesta(p)}>Confirmar</button>
         <button className="boton" onClick={() => acciones.descartarPropuesta(p)}>Descartar</button>
+        {d.comprobante && <button className="boton" onClick={verAdjunto}>Ver adjunto</button>}
       </div>
     </li>
   )

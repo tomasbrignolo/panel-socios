@@ -572,18 +572,25 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
 
   // pago
   if (!d.monto || d.monto <= 0) throw new ErrorRegla('Falta el monto del pago. Cargalo a mano y descartá esta propuesta.')
-  if (!d.aQuien?.trim()) throw new ErrorRegla('Falta saber a quién se le pagó.')
+  if (!d.aQuien?.trim()) throw new ErrorRegla('Falta saber a quién se le pagó o de dónde entró. Cargalo a mano y descartá esta propuesta.')
+  const pendiente = d.estadoPago === 'pendiente'
+  const fecha = d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha) ? d.fecha : p.dichoEl.slice(0, 10) || hoy
   const pago: Pago = {
     id: nuevoId('g'),
-    dia: d.fecha || p.dichoEl.slice(0, 10) || hoy,
+    dia: !pendiente && fecha > hoy ? hoy : fecha,
     aQuien: d.aQuien.trim(),
     monto: Math.round(d.monto),
     medio: d.medio ?? '',
-    pagoSocioId: esSocio(p.dijo) ? p.dijo : null,
+    pagoSocioId: !pendiente && d.movimiento !== 'ingreso' && esSocio(p.dijo) ? p.dijo : null,
     unidad: d.unidad || 'yamandu',
     nota: p.resumen,
     propuestaId: p.id,
     creadoPor: yo.id,
+    tipo: d.movimiento === 'ingreso' ? 'ingreso' : 'egreso',
+    estado: pendiente ? 'pendiente' : 'hecho',
+    vence: pendiente ? (d.vence && /^\d{4}-\d{2}-\d{2}$/.test(d.vence) ? d.vence : null) : null,
+    comprobante: d.comprobante ?? null,
+    comprobanteNombre: d.comprobanteNombre ?? null,
   }
   return { propuestas: [cerrada], pagos: [pago] }
 }
