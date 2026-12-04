@@ -88,6 +88,18 @@ export function repoNube(url: string, clave: string): Repo {
       const { error } = await sb.auth.resetPasswordForEmail(mail.trim(), { redirectTo: window.location.origin + window.location.pathname })
       if (error) throw new Error('No se pudo mandar el mail. Esperá unos minutos y probá de nuevo.')
     },
+    async subirComprobante(archivo, id) {
+      const limpio = archivo.name.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-60)
+      const ruta = `${new Date().toISOString().slice(0, 7)}/${id}-${limpio}`
+      const { error } = await sb.storage.from('comprobantes').upload(ruta, archivo, { contentType: archivo.type || undefined })
+      if (error) throw new Error('No se pudo subir el comprobante. Probá de nuevo.')
+      return ruta
+    },
+    async abrirComprobante(ruta) {
+      const { data, error } = await sb.storage.from('comprobantes').createSignedUrl(ruta, 300)
+      if (error || !data) throw new Error('No se pudo abrir el comprobante.')
+      return data.signedUrl
+    },
     async asistente() {
       const { data } = await sb.auth.getSession()
       const ficha = data.session?.access_token

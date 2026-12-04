@@ -84,3 +84,19 @@ exception when duplicate_object then null; end $$;
 -- El oyente de WhatsApp le deja apuntes a Yamandú: solo puede agregar filas "wa_...", no leer ni cambiar nada.
 drop policy if exists contexto_oyente on contexto;
 create policy contexto_oyente on contexto for insert to authenticated with check (es_oyente() and id like 'wa\_%');
+
+-- Ingresos y egresos: los pagos pasan a ser movimientos, hechos o pendientes, con su comprobante.
+alter table pagos add column if not exists tipo text not null default 'egreso' check (tipo in ('egreso', 'ingreso'));
+alter table pagos add column if not exists estado text not null default 'hecho' check (estado in ('hecho', 'pendiente'));
+alter table pagos add column if not exists vence date;
+alter table pagos add column if not exists comprobante text;
+alter table pagos add column if not exists comprobante_nombre text;
+
+-- Remitos, facturas y comprobantes: carpeta privada, solo para los socios.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('comprobantes', 'comprobantes', false, 10485760)
+on conflict (id) do nothing;
+drop policy if exists comprobantes_ver on storage.objects;
+create policy comprobantes_ver on storage.objects for select to authenticated using (bucket_id = 'comprobantes' and yo() is not null);
+drop policy if exists comprobantes_subir on storage.objects;
+create policy comprobantes_subir on storage.objects for insert to authenticated with check (bucket_id = 'comprobantes' and yo() is not null);

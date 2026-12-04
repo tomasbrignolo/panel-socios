@@ -608,3 +608,68 @@ export function sugerenciasOrdenadas(lista: Sugerencia[]): Sugerencia[] {
   const peso: Record<EstadoSugerencia, number> = { en_curso: 0, nueva: 1, hecha: 2, descartada: 3 }
   return [...lista].sort((a, b) => peso[a.estado] - peso[b.estado] || (a.creadaEl < b.creadaEl ? 1 : -1))
 }
+
+
+// ---------- ingresos y egresos ----------
+
+export interface NuevoMovimiento {
+  tipo: 'egreso' | 'ingreso'
+  aQuien: string
+  monto: number
+  dia: string
+  estado: 'hecho' | 'pendiente'
+  vence: string | null
+  medio: string
+  nota: string
+  comprobante?: string | null
+  comprobanteNombre?: string | null
+}
+
+export const tipoDe = (p: Pago) => p.tipo ?? 'egreso'
+export const estadoDe = (p: Pago) => p.estado ?? 'hecho'
+
+export function crearMovimiento(m: NuevoMovimiento, quien: string, hoy: string): Pago {
+  if (!m.aQuien.trim()) throw new ErrorRegla(m.tipo === 'egreso' ? 'Falta a quién se le paga.' : 'Falta de dónde entra la plata.')
+  if (!Number.isFinite(m.monto) || m.monto <= 0) throw new ErrorRegla('Falta el monto.')
+  if (m.estado === 'hecho' && m.dia > hoy) throw new ErrorRegla('Si la fecha es futura, cargalo como pendiente.')
+  if (m.estado === 'pendiente' && !m.vence) throw new ErrorRegla(m.tipo === 'egreso' ? 'Poné para cuándo hay que pagarlo.' : 'Poné para cuándo se espera cobrarlo.')
+  return {
+    id: nuevoId('g'),
+    dia: m.estado === 'hecho' ? m.dia : hoy,
+    aQuien: m.aQuien.trim(),
+    monto: Math.round(m.monto),
+    medio: m.medio.trim(),
+    pagoSocioId: null,
+    unidad: 'yamandu',
+    nota: m.nota.trim(),
+    propuestaId: null,
+    creadoPor: quien,
+    tipo: m.tipo,
+    estado: m.estado,
+    vence: m.estado === 'pendiente' ? m.vence : null,
+    comprobante: m.comprobante ?? null,
+    comprobanteNombre: m.comprobanteNombre ?? null,
+  }
+}
+
+/** Un pendiente que ya se pagó o se cobró: pasa a hecho con fecha de hoy. */
+export function cerrarMovimiento(p: Pago, hoy: string): Pago {
+  if (estadoDe(p) !== 'pendiente') throw new ErrorRegla('Ese movimiento ya estaba cerrado.')
+  return { ...p, estado: 'hecho', dia: hoy }
+}
+
+export function resumenPlata(pagos: Pago[], hoy: string) {
+  const mes = hoy.slice(0, 7)
+  const suma = (f: (p: Pago) => boolean) => pagos.filter(f).reduce((n, p) => n + p.monto, 0)
+  const pendientes = pagos.filter((p) => estadoDe(p) === 'pendiente').sort((a, b) => ((a.vence ?? '') < (b.vence ?? '') ? -1 : 1))
+  const hechos = pagos.filter((p) => estadoDe(p) === 'hecho').sort((a, b) => (a.dia < b.dia ? 1 : -1))
+  return {
+    pendientes,
+    hechos,
+    aPagar: suma((p) => estadoDe(p) === 'pendiente' && tipoDe(p) === 'egreso'),
+    aCobrar: suma((p) => estadoDe(p) === 'pendiente' && tipoDe(p) === 'ingreso'),
+    atrasados: pendientes.filter((p) => !!p.vence && p.vence < hoy).length,
+    entroEsteMes: suma((p) => estadoDe(p) === 'hecho' && tipoDe(p) === 'ingreso' && p.dia.startsWith(mes)),
+    salioEsteMes: suma((p) => estadoDe(p) === 'hecho' && tipoDe(p) === 'egreso' && p.dia.startsWith(mes)),
+  }
+}

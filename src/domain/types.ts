@@ -189,6 +189,15 @@ export interface Pago {
   nota: string
   propuestaId: string | null
   creadoPor: string
+  /** Plata que sale o que entra. Los pagos cargados antes de esta sección son egresos. */
+  tipo?: 'egreso' | 'ingreso'
+  /** "pendiente": todavía no se pagó o no se cobró. */
+  estado?: 'hecho' | 'pendiente'
+  /** Para los pendientes: cuándo hay que pagarlo o cuándo se espera cobrarlo. */
+  vence?: string | null
+  /** Dónde quedó guardado el remito, la factura o el comprobante. */
+  comprobante?: string | null
+  comprobanteNombre?: string | null
 }
 
 export type EstadoSugerencia = 'nueva' | 'en_curso' | 'hecha' | 'descartada'

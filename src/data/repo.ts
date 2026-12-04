@@ -21,6 +21,10 @@ export interface Repo {
   recuperar(mail: string): Promise<void>
   /** Mensaje para mostrar al abrir, por ejemplo si el enlace del mail venció. */
   avisoInicial(): string | null
+  /** Guarda un remito, factura o comprobante. Devuelve dónde quedó. */
+  subirComprobante(archivo: File, id: string): Promise<string>
+  /** Una dirección temporal para abrir un comprobante guardado. */
+  abrirComprobante(ruta: string): Promise<string>
   /** Dónde atiende el asistente y con qué credenciales. Vacío si no está disponible. */
   asistente(): Promise<{ url: string; cabeceras: Record<string, string> } | null>
 }

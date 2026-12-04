@@ -5,6 +5,7 @@ import { esVencida, reunionAbierta } from './domain/reglas'
 import { Asistente } from './ui/Asistente'
 import { FichaNoche } from './ui/FichaNoche'
 import { Ideas } from './ui/Ideas'
+import { Plata } from './ui/Plata'
 import { Inicial, ir } from './ui/comunes'
 import { Fechas, Inicio, Reunion, Tareas } from './ui/pantallas'
 
@@ -130,11 +131,13 @@ export function App() {
   const vencidas = datos.tareas.filter((t) => esVencida(t, hoy)).length
   const hayReunion = !!reunionAbierta(datos)
   const ideasNuevas = yo.esAdmin ? datos.sugerencias.filter((s) => s.estado === 'nueva').length : 0
+  const plataAtrasada = datos.pagos.filter((p) => p.estado === 'pendiente' && !!p.vence && p.vence < hoy).length
   const pestanas = [
     { ruta: '', nombre: 'Inicio' },
     { ruta: 'tareas', nombre: 'Tareas', marca: vencidas || undefined },
     { ruta: 'fechas', nombre: 'Fechas' },
     { ruta: 'reunion', nombre: 'Reunión', marca: hayReunion ? '•' : undefined },
+    { ruta: 'plata', nombre: 'Plata', marca: plataAtrasada || undefined },
     { ruta: 'ideas', nombre: 'Ideas', marca: ideasNuevas || undefined },
   ]
   const actual = seccion === 'fecha' ? 'fechas' : seccion ?? ''
@@ -167,6 +170,7 @@ export function App() {
         {seccion === 'fechas' && <Fechas />}
         {seccion === 'fecha' && parametro && <FichaNoche key={parametro} id={parametro} />}
         {seccion === 'reunion' && <Reunion />}
+        {seccion === 'plata' && <Plata />}
         {seccion === 'ideas' && <Ideas />}
         {modo === 'local' && (
           <footer className="pie">

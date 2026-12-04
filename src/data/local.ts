@@ -29,6 +29,8 @@ function leer(almacen: Storage): Guardado | null {
 export function repoLocal(almacen: Storage): Repo {
   const oyentes = new Set<() => void>()
   const escribir = (d: Guardado) => almacen.setItem(CLAVE, JSON.stringify(d))
+  // En modo de prueba los comprobantes viven solo hasta recargar la página.
+  const comprobantes = new Map<string, string>()
 
   return {
     modo: 'local',
@@ -81,6 +83,16 @@ export function repoLocal(almacen: Storage): Repo {
     async elegirClave() {},
     async recuperar() {},
     avisoInicial: () => null,
+    async subirComprobante(archivo, id) {
+      const ruta = `local/${id}`
+      comprobantes.set(ruta, URL.createObjectURL(archivo))
+      return ruta
+    },
+    async abrirComprobante(ruta) {
+      const u = comprobantes.get(ruta)
+      if (!u) throw new Error('En la versión de prueba los comprobantes no se guardan al recargar.')
+      return u
+    },
     async asistente() {
       // Solo para probar en la computadora de quien desarrolla.
       const url = import.meta.env.VITE_ASISTENTE_URL as string | undefined

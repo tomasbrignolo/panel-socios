@@ -61,9 +61,19 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   }
 
   if (d.pagos.length) {
-    lineas.push('', 'PAGOS CARGADOS')
-    for (const g of [...d.pagos].sort((a, b) => (a.dia < b.dia ? 1 : -1)).slice(0, 40)) {
-      lineas.push(`- ${g.dia}: $${g.monto.toLocaleString('es-AR')} a ${g.aQuien}${g.medio ? ` · ${g.medio}` : ''}${g.pagoSocioId ? ` · pagó ${nombre(g.pagoSocioId)}` : ''}${g.nota ? ` · ${g.nota}` : ''}`)
+    const pend = d.pagos.filter((g) => g.estado === 'pendiente').sort((x, y) => ((x.vence ?? '') < (y.vence ?? '') ? -1 : 1))
+    if (pend.length) {
+      lineas.push('', 'PLATA PENDIENTE (todavía no se pagó o no se cobró)')
+      for (const g of pend) {
+        lineas.push(`- ${g.tipo === 'ingreso' ? 'A cobrar de' : 'A pagar a'} ${g.aQuien}: $${g.monto.toLocaleString('es-AR')} · ${g.vence ? `para el ${g.vence}${g.vence < hoy ? ' (atrasado)' : ''}` : 'sin fecha'}${g.nota ? ` · ${g.nota}` : ''}${g.comprobante ? '' : ' · sin comprobante'}`)
+      }
+    }
+    const hechos = d.pagos.filter((g) => g.estado !== 'pendiente').sort((x, y) => (x.dia < y.dia ? 1 : -1)).slice(0, 40)
+    if (hechos.length) {
+      lineas.push('', 'INGRESOS Y EGRESOS CARGADOS (los últimos)')
+      for (const g of hechos) {
+        lineas.push(`- ${g.dia}: ${g.tipo === 'ingreso' ? 'entró' : 'salió'} $${g.monto.toLocaleString('es-AR')} ${g.tipo === 'ingreso' ? 'de' : 'a'} ${g.aQuien}${g.medio ? ` · ${g.medio}` : ''}${g.pagoSocioId ? ` · pagó ${nombre(g.pagoSocioId)}` : ''}${g.nota ? ` · ${g.nota}` : ''}${g.comprobante ? '' : ' · sin comprobante'}`)
+      }
     }
   }
 

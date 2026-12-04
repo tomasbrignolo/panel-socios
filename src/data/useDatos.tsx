@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as R from '../domain/reglas'
-import type { Datos, Decision, EstadoSugerencia, Noche, Propuesta, Reunion, Socio, Sugerencia, Tabla, Tarea } from '../domain/types'
+import type { Datos, Decision, EstadoSugerencia, Noche, Pago, Propuesta, Reunion, Socio, Sugerencia, Tabla, Tarea } from '../domain/types'
 import { ejecutarHerramienta } from '../asistente/herramientas'
 import { crearRepo, type Fila, type Repo } from './repo'
 
@@ -21,6 +21,12 @@ interface Acciones {
   descartarPropuesta(p: Propuesta): void
   sugerir(texto: string): void
   responderSugerencia(s: Sugerencia, estado: EstadoSugerencia, respuesta: string): void
+  /** Carga un ingreso o egreso, con su comprobante si lo hay. Devuelve si quedó cargado. */
+  crearMovimiento(m: R.NuevoMovimiento, archivo: File | null): Promise<boolean>
+  cerrarMovimiento(p: Pago): void
+  adjuntarComprobante(p: Pago, archivo: File): Promise<void>
+  /** Dirección temporal para ver un comprobante. */
+  comprobante(p: Pago): Promise<string>
   /** Ejecuta una acción pedida por el asistente con las reglas de siempre. Devuelve qué quedó hecho. */
   herramienta(nombre: string, entrada: unknown): Promise<string>
   /** Los datos tal como están ahora, aunque la pantalla todavía no se haya redibujado. */
@@ -48,6 +54,8 @@ interface Contexto {
   eligeClave: boolean
   acciones: Acciones
 }
+
+const MAX_COMPROBANTE = 10 * 1024 * 1024
 
 const Ctx = createContext<Contexto | null>(null)
 const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [] }
@@ -201,6 +209,39 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         }),
       responderSugerencia: (s, estado, respuesta) =>
         intentar(() => guardar({ sugerencias: filas([R.responderSugerencia(s, yo!, estado, respuesta, ahora())]) })),
+      crearMovimiento: async (m, archivo) => {
+        try {
+          if (!yo) throw new R.ErrorRegla('Primero entrá al panel.')
+          if (archivo && archivo.size > MAX_COMPROBANTE) throw new R.ErrorRegla('El archivo pesa más de 10 MB. Sacale una foto más liviana o comprimí el PDF.')
+          const mov = R.crearMovimiento(m, yo.id, hoy)
+          if (archivo && repo) {
+            mov.comprobante = await repo.subirComprobante(archivo, mov.id)
+            mov.comprobanteNombre = archivo.name
+          }
+          await guardarYEsperar({ pagos: filas([mov]) })
+          avisar(m.estado === 'pendiente' ? 'Anotado como pendiente.' : 'Cargado.')
+          return true
+        } catch (e) {
+          avisar(e instanceof Error ? e.message : 'No se pudo cargar.')
+          return false
+        }
+      },
+      cerrarMovimiento: (p) => intentar(() => guardar({ pagos: filas([R.cerrarMovimiento(p, hoy)]) })),
+      adjuntarComprobante: async (p, archivo) => {
+        try {
+          if (!repo) return
+          if (archivo.size > MAX_COMPROBANTE) throw new R.ErrorRegla('El archivo pesa más de 10 MB.')
+          const ruta = await repo.subirComprobante(archivo, p.id)
+          await guardarYEsperar({ pagos: filas([{ ...p, comprobante: ruta, comprobanteNombre: archivo.name }]) })
+          avisar('Comprobante guardado.')
+        } catch (e) {
+          avisar(e instanceof Error ? e.message : 'No se pudo subir el comprobante.')
+        }
+      },
+      comprobante: async (p) => {
+        if (!repo || !p.comprobante) throw new Error('Ese movimiento no tiene comprobante.')
+        return repo.abrirComprobante(p.comprobante)
+      },
       herramienta: async (nombre, entrada) => {
         if (!yo) throw new R.ErrorRegla('Primero entrá al panel.')
         const r = ejecutarHerramienta(nombre, entrada, { datos: ultimos.current, yo, hoy, ahora: ahora() })
