@@ -1,5 +1,5 @@
 import * as R from '../domain/reglas'
-import { FORMATOS, INGRESOS, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type Propuesta, type Socio, type Sugerencia, type Tarea } from '../domain/types'
+import { FORMATOS, INGRESOS, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type Propuesta, type Recuerdo, type Socio, type Sugerencia, type Tarea } from '../domain/types'
 
 export interface Entorno {
   datos: Datos
@@ -9,7 +9,7 @@ export interface Entorno {
 }
 
 export interface Resultado {
-  cambios: { tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[] }
+  cambios: { tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[] }
   /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
   texto: string
 }
@@ -120,6 +120,11 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
     case 'anotar_sugerencia': {
       const s = R.crearSugerencia(cadena(e.texto), yo.id, ahora)
       return { cambios: { sugerencias: [s] }, texto: 'Anotada en Ideas. Tomás la va a ver ahí.' }
+    }
+    case 'recordar': {
+      const texto = cadena(e.texto)
+      if (!texto) throw new R.ErrorRegla('No hay nada para recordar.')
+      return { cambios: { memoria: [{ id: R.nuevoId('m'), texto, socioId: yo.id, creadaEl: ahora }] }, texto: 'Guardado en la memoria compartida.' }
     }
     default:
       throw new R.ErrorRegla('El panel no conoce esa acción.')

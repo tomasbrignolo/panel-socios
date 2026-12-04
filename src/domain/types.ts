@@ -212,6 +212,14 @@ export interface Sugerencia {
   resueltaEl: string | null
 }
 
+/** Algo que el agente aprendió hablando con un socio. Lo comparten los cinco. */
+export interface Recuerdo {
+  id: string
+  texto: string
+  socioId: string
+  creadaEl: string
+}
+
 export interface Datos {
   socios: Socio[]
   tareas: Tarea[]
@@ -222,6 +230,7 @@ export interface Datos {
   propuestas: Propuesta[]
   pagos: Pago[]
   sugerencias: Sugerencia[]
+  memoria: Recuerdo[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria'

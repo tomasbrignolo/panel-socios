@@ -45,3 +45,18 @@ create trigger sugerencias_reglas before update on sugerencias for each row exec
 do $$ begin
   alter publication supabase_realtime add table sugerencias;
 exception when duplicate_object then null; end $$;
+
+-- Lo que el agente aprende hablando con cada socio. Lo comparten los cinco.
+create table if not exists memoria (
+  id text primary key,
+  texto text not null,
+  socio_id text not null references socios(id),
+  creada_el text not null
+);
+alter table memoria enable row level security;
+drop policy if exists memoria_leer on memoria;
+create policy memoria_leer on memoria for select to authenticated using (yo() is not null);
+drop policy if exists memoria_crear on memoria;
+create policy memoria_crear on memoria for insert to authenticated with check (socio_id = yo());
+drop policy if exists memoria_admin on memoria;
+create policy memoria_admin on memoria for all to authenticated using (soy_admin()) with check (soy_admin());

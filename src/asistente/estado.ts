@@ -72,5 +72,11 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     lineas.push('', 'IDEAS PARA EL PANEL, ABIERTAS')
     for (const s of ideas) lineas.push(`- ${nombre(s.socioId)}: ${s.texto} · ${ESTADOS_SUGERENCIA[s.estado]}`)
   }
+  if (d.memoria.length) {
+    lineas.push('', 'MEMORIA COMPARTIDA (lo que los socios te fueron contando)')
+    for (const m of [...d.memoria].sort((a, b) => (a.creadaEl < b.creadaEl ? -1 : 1)).slice(-150)) {
+      lineas.push(`- ${m.creadaEl.slice(0, 10)} · ${nombre(m.socioId)}: ${m.texto}`)
+    }
+  }
   return lineas.join('\n')
 }
