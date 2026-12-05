@@ -89,7 +89,7 @@ function Aconseja() {
   if (!deHoy && !esperando) return null
   return (
     <section className="aconseja" aria-label="Yamandú aconseja">
-      <span className="asistente-cara" aria-hidden><img src={`${import.meta.env.BASE_URL}yamandu.svg`} alt="" width="26" height="26" /></span>
+      <span className="asistente-cara" aria-hidden><img src={`${import.meta.env.BASE_URL}yamandu.png`} alt="" width="26" height="26" /></span>
       <div>
         <h2>Yamandú aconseja</h2>
         {deHoy ? deHoy.texto.split('\n').filter((l) => l.trim()).map((l, i) => <p key={i}>{l}</p>) : <p className="nota">Mirando cómo viene el día…</p>}

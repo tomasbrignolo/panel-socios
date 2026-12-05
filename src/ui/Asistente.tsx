@@ -11,7 +11,7 @@ interface Burbuja {
 
 const IDEAS = ['¿Qué tengo esta semana?', '¿Qué falta para la próxima fecha?', '¿Cómo funciona la reunión?']
 const MAX_VUELTAS = 8
-const CARA = `${import.meta.env.BASE_URL}yamandu.svg`
+const CARA = `${import.meta.env.BASE_URL}yamandu.png`
 const claveCharla = (id: string) => `yamandu-charla-${id}`
 const clavePresentado = (id: string) => `yamandu-presentado-${id}`
 
