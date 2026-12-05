@@ -189,7 +189,7 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .estado.hecha { color: var(--verde); }
 .crece { flex: 1; min-width: 160px; }
 
-.asistente-boton { position: fixed; z-index: 6; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #221f20; border: 1.5px solid #d2b448; color: var(--negro); box-shadow: 0 10px 30px rgba(210, 180, 72, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5); transition: transform 0.15s; }
+.asistente-boton { position: fixed; z-index: 6; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--amarillo); color: var(--negro); box-shadow: 0 10px 30px rgba(248, 250, 44, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5); transition: transform 0.15s; }
 .asistente-boton:active { transform: scale(0.94); }
 .aconseja { display: grid; grid-template-columns: auto 1fr; gap: 14px; margin-top: 24px; padding: 18px; border-radius: var(--radio); background: linear-gradient(135deg, rgba(248, 250, 44, 0.12), rgba(248, 250, 44, 0.03)); border: 1px solid rgba(248, 250, 44, 0.28); animation: subir 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .aconseja h2 { font: 700 0.75rem/1 var(--titulo); letter-spacing: 0.08em; text-transform: uppercase; color: var(--amarillo); margin: 4px 0 10px; }
@@ -197,7 +197,7 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .aconseja p:last-child { margin-bottom: 0; }
 .asistente-aviso { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--rojo); border: 2px solid var(--negro); }
 .asistente-boton img { width: 40px; height: 40px; object-fit: contain; }
-.asistente-cara { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #221f20; border: 1px solid #d2b448; flex: none; }
+.asistente-cara { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--amarillo); flex: none; }
 .asistente-cara img { width: 26px; height: 26px; object-fit: contain; }
 .asistente-inicio .burbuja { color: var(--texto); max-width: 30ch; margin-bottom: 4px; }
 .asistente { position: fixed; z-index: 20; inset: 0; display: grid; grid-template-rows: auto 1fr auto; background: rgba(18, 18, 22, 0.78); -webkit-backdrop-filter: blur(34px) saturate(180%); backdrop-filter: blur(34px) saturate(180%); animation: entrar 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
