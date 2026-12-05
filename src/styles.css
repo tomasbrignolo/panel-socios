@@ -262,3 +262,11 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .movimiento .renglon { margin-top: 4px; }
 .movimiento.atrasado small { color: var(--rojo); }
 @media (min-width: 720px) { .plata-resumen { grid-template-columns: repeat(4, 1fr); } }
+
+/* Deuda y mes por mes */
+.plata-meses { margin-top: 14px; overflow-x: auto; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--panel); }
+.plata-meses table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.plata-meses th, .plata-meses td { padding: 12px 14px; text-align: right; white-space: nowrap; }
+.plata-meses th:first-child { text-align: left; font-weight: 500; text-transform: capitalize; }
+.plata-meses thead th { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tenue); font-weight: 500; }
+.plata-meses tbody tr { border-top: 1px solid var(--linea); }

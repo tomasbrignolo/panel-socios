@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useDatos } from '../data/useDatos'
-import { estadoDe, fechaCorta, propuestasPendientes, resumenPlata, sumarDias, tipoDe } from '../domain/reglas'
+import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, textoParaTablero, tipoDe } from '../domain/reglas'
 import type { Pago } from '../domain/types'
 import { FilaPropuesta, Seccion, Vacio } from './comunes'
 
@@ -38,6 +38,8 @@ export function Plata() {
         </Seccion>
       )}
 
+      <Deuda />
+
       <Seccion titulo="Cargar un movimiento">
         <Nuevo />
       </Seccion>
@@ -61,6 +63,76 @@ export function Plata() {
         {hechos.length > 80 && <p className="nota">Se muestran los últimos 80.</p>}
       </Seccion>
     </>
+  )
+}
+
+/** Lo que se debe por acreedor y el mes por mes: la base del tablero de finanzas. */
+function Deuda() {
+  const { datos, hoy, acciones } = useDatos()
+  const d = deudaPlata(datos.pagos, hoy)
+
+  async function copiar() {
+    const texto = textoParaTablero(datos.pagos, hoy)
+    let ok = false
+    try {
+      await navigator.clipboard.writeText(texto)
+      ok = true
+    } catch {
+      // Sin permiso para el portapapeles: se copia a la vieja usanza.
+      const t = document.createElement('textarea')
+      t.value = texto
+      t.style.position = 'fixed'
+      t.style.opacity = '0'
+      document.body.appendChild(t)
+      t.select()
+      ok = document.execCommand('copy')
+      t.remove()
+    }
+    acciones.avisar(ok ? 'Copiado. Pegalo en el tablero de finanzas.' : 'No se pudo copiar. Probá de nuevo.')
+  }
+
+  return (
+    <Seccion titulo="Deuda" extra={<button className="boton" onClick={copiar}>Copiar para el tablero</button>}>
+      <p className="nota">Sale de los pendientes y movimientos cargados acá. El botón copia estos números para pegarlos en el tablero de finanzas.</p>
+      {d.acreedores.length ? (
+        <ul className="lista">
+          {d.acreedores.map((a) => (
+            <li key={a.nombre} className={`movimiento ${a.vencido ? 'atrasado' : ''}`}>
+              <div className="movimiento-linea">
+                <b>{a.nombre}</b>
+                <strong>{pesos(a.total)}</strong>
+              </div>
+              <small>
+                {a.vencido > 0 && `Vencido ${pesos(a.vencido)}`}
+                {a.vencido > 0 && a.proximo && ' · '}
+                {a.proximo && `Próximo vencimiento ${fechaCorta(a.proximo)}`}
+                {a.cantidad > 1 && ` · ${a.cantidad} pendientes`}
+              </small>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Vacio>No hay deuda cargada. Se arma con los pendientes de pago.</Vacio>
+      )}
+      {d.meses.length > 0 && (
+        <div className="plata-meses">
+          <table>
+            <thead><tr><th>Mes</th><th>Entró</th><th>Salió</th><th>Saldo</th></tr></thead>
+            <tbody>
+              {d.meses.map((m) => (
+                <tr key={m.mes}>
+                  <th>{nombreMes(m.mes)}</th>
+                  <td>{pesos(m.entro)}</td>
+                  <td>{pesos(m.salio)}</td>
+                  <td className={m.saldo < 0 ? 'rojo' : ''}>{m.saldo < 0 ? '−' : ''}{pesos(Math.abs(m.saldo))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {d.fuentes.length > 0 && <p className="nota">Este mes salió de: {d.fuentes.map((f) => `${f.medio} ${pesos(f.total)}`).join(' · ')}.</p>}
+    </Seccion>
   )
 }
 

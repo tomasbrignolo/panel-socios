@@ -10,6 +10,8 @@ import {
   cerrarReunion,
   confirmarPropuesta,
   descartarPropuesta,
+  deudaPlata,
+  textoParaTablero,
   crearDecision,
   crearTarea,
   datosFaltantes,
@@ -29,7 +31,7 @@ import {
   situacionNoche,
   sumarDias,
 } from './reglas'
-import type { Datos, Noche, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
+import type { Datos, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
 
 const AHORA = '2026-11-20T10:00:00'
 const HOY = '2026-11-20' // viernes
@@ -408,5 +410,43 @@ describe('acciones del asistente', () => {
   it('anota una sugerencia a nombre de quien habla', () => {
     const r = ejecutarHerramienta('anotar_sugerencia', { texto: 'Subir remitos' }, entorno())
     expect(r.cambios.sugerencias![0]).toMatchObject({ socioId: 'fabri', texto: 'Subir remitos' })
+  })
+})
+
+describe('deuda para el tablero', () => {
+  const p = (x: Partial<Pago>): Pago => ({ id: Math.random().toString(36), dia: '2026-12-01', aQuien: 'X', monto: 0, medio: '', pagoSocioId: null, unidad: 'ARS', nota: '', propuestaId: null, creadoPor: 'tomas', ...x })
+  const pagos = [
+    p({ aQuien: 'Visconti', monto: 1500000, estado: 'pendiente', vence: '2026-12-10' }),
+    p({ aQuien: ' visconti ', monto: 500000, estado: 'pendiente', vence: '2026-11-30' }),
+    p({ aQuien: 'Contador', monto: 3000000, estado: 'pendiente', vence: '2026-12-20' }),
+    p({ aQuien: 'Cumpleaños', monto: 200000, estado: 'pendiente', tipo: 'ingreso', vence: '2026-12-08' }),
+    p({ aQuien: 'La Previa', monto: 400000, medio: 'Efectivo', dia: '2026-12-02' }),
+    p({ aQuien: 'Barra', monto: 900000, tipo: 'ingreso', dia: '2026-12-03' }),
+    p({ aQuien: 'Total', monto: 100000, medio: 'Galicia', dia: '2026-11-20' }),
+  ]
+
+  it('junta los pendientes por acreedor y separa lo vencido', () => {
+    const d = deudaPlata(pagos, '2026-12-04')
+    expect(d.total).toBe(5000000)
+    expect(d.vencido).toBe(500000)
+    expect(d.acreedores.map((a) => a.nombre)).toEqual(['Contador', 'Visconti'])
+    expect(d.acreedores[1]).toMatchObject({ total: 2000000, vencido: 500000, proximo: '2026-12-10', cantidad: 2 })
+  })
+
+  it('arma el mes por mes y de dónde salió este mes', () => {
+    const d = deudaPlata(pagos, '2026-12-04')
+    expect(d.meses).toEqual([
+      { mes: '2026-12', entro: 900000, salio: 400000, saldo: 500000 },
+      { mes: '2026-11', entro: 0, salio: 100000, saldo: -100000 },
+    ])
+    expect(d.fuentes).toEqual([{ medio: 'Efectivo', total: 400000 }])
+  })
+
+  it('arma el texto para pegar en el tablero', () => {
+    const texto = textoParaTablero(pagos, '2026-12-04')
+    expect(texto).toContain('al 04/12/2026')
+    expect(texto).toContain('DEUDA PENDIENTE: $5.000.000 (vencido: $500.000)')
+    expect(texto).toContain('- Visconti: $2.000.000 · vencido $500.000 · próximo vencimiento 10/12/2026 · 2 pendientes')
+    expect(texto).toContain('- diciembre 2026: entró $900.000 · salió $400.000 · saldo $500.000')
   })
 })

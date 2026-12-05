@@ -680,3 +680,84 @@ export function resumenPlata(pagos: Pago[], hoy: string) {
     salioEsteMes: suma((p) => estadoDe(p) === 'hecho' && tipoDe(p) === 'egreso' && p.dia.startsWith(mes)),
   }
 }
+
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const nombreMes = (mes: string) => `${MESES_LARGOS[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`
+const claveNombre = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+export interface Acreedor { nombre: string; total: number; vencido: number; proximo: string | null; cantidad: number }
+export interface MesPlata { mes: string; entro: number; salio: number; saldo: number }
+
+/** Lo que se debe, por acreedor; lo que entró y salió, mes por mes; y de dónde salió la plata este mes. */
+export function deudaPlata(pagos: Pago[], hoy: string) {
+  const porAcreedor = new Map<string, Acreedor>()
+  const porMes = new Map<string, MesPlata>()
+  const porMedio = new Map<string, { medio: string; total: number }>()
+  for (const p of pagos) {
+    const egreso = tipoDe(p) === 'egreso'
+    if (estadoDe(p) === 'pendiente') {
+      if (!egreso) continue
+      const k = claveNombre(p.aQuien)
+      const a = porAcreedor.get(k) ?? { nombre: p.aQuien.trim(), total: 0, vencido: 0, proximo: null, cantidad: 0 }
+      a.total += p.monto
+      a.cantidad += 1
+      if (p.vence && p.vence < hoy) a.vencido += p.monto
+      else if (p.vence && (!a.proximo || p.vence < a.proximo)) a.proximo = p.vence
+      porAcreedor.set(k, a)
+      continue
+    }
+    const mes = p.dia.slice(0, 7)
+    const m = porMes.get(mes) ?? { mes, entro: 0, salio: 0, saldo: 0 }
+    if (egreso) m.salio += p.monto
+    else m.entro += p.monto
+    m.saldo = m.entro - m.salio
+    porMes.set(mes, m)
+    if (egreso && mes === hoy.slice(0, 7)) {
+      const k = claveNombre(p.medio) || 'sin medio'
+      const f = porMedio.get(k) ?? { medio: p.medio.trim() || 'Sin medio cargado', total: 0 }
+      f.total += p.monto
+      porMedio.set(k, f)
+    }
+  }
+  const acreedores = [...porAcreedor.values()].sort((a, b) => b.total - a.total)
+  return {
+    acreedores,
+    total: acreedores.reduce((n, a) => n + a.total, 0),
+    vencido: acreedores.reduce((n, a) => n + a.vencido, 0),
+    meses: [...porMes.values()].sort((a, b) => (a.mes < b.mes ? 1 : -1)).slice(0, 6),
+    fuentes: [...porMedio.values()].sort((a, b) => b.total - a.total),
+  }
+}
+
+/** Los números al día, en texto plano, para pegar en el tablero de finanzas. */
+export function textoParaTablero(pagos: Pago[], hoy: string): string {
+  const d = deudaPlata(pagos, hoy)
+  const r = resumenPlata(pagos, hoy)
+  const $ = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`
+  const dia = (f: string) => f.split('-').reverse().join('/')
+  const l: string[] = [
+    `YAMANDÚ · datos del panel de socios al ${dia(hoy)}`,
+    'Incluye solo lo cargado y confirmado en el panel.',
+    '',
+    `DEUDA PENDIENTE: ${$(d.total)} (vencido: ${$(d.vencido)})`,
+    `A COBRAR: ${$(r.aCobrar)}`,
+    '',
+    'POR ACREEDOR',
+  ]
+  if (!d.acreedores.length) l.push('- Sin pendientes cargados')
+  for (const a of d.acreedores)
+    l.push(`- ${a.nombre}: ${$(a.total)}${a.vencido ? ` · vencido ${$(a.vencido)}` : ''}${a.proximo ? ` · próximo vencimiento ${dia(a.proximo)}` : ''}${a.cantidad > 1 ? ` · ${a.cantidad} pendientes` : ''}`)
+  l.push('', 'MES POR MES')
+  if (!d.meses.length) l.push('- Sin movimientos cargados')
+  for (const m of d.meses) l.push(`- ${nombreMes(m.mes)}: entró ${$(m.entro)} · salió ${$(m.salio)} · saldo ${m.saldo < 0 ? '−' : ''}${$(Math.abs(m.saldo))}`)
+  if (d.fuentes.length) {
+    l.push('', `DE DÓNDE SALIÓ (${nombreMes(hoy.slice(0, 7))})`)
+    for (const f of d.fuentes) l.push(`- ${f.medio}: ${$(f.total)}`)
+  }
+  const pend = r.pendientes.filter((p) => tipoDe(p) === 'egreso')
+  if (pend.length) {
+    l.push('', 'DETALLE DE PENDIENTES')
+    for (const p of pend) l.push(`- ${p.aQuien}: ${$(p.monto)}${p.vence ? ` · vence ${dia(p.vence)}` : ''}${p.nota ? ` · ${p.nota}` : ''}`)
+  }
+  return l.join('\n')
+}
