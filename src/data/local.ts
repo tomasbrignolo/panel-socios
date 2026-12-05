@@ -81,6 +81,7 @@ export function repoLocal(almacen: Storage): Repo {
     },
     debeElegirClave: () => false,
     async elegirClave() {},
+    async registrar() {},
     async recuperar() {},
     avisoInicial: () => null,
     async subirComprobante(archivo, id) {

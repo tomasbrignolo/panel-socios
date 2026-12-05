@@ -70,11 +70,48 @@ function Ingreso() {
                 acciones.recuperar(mail).then(() => setEnviado(true)).catch((x) => setError(x instanceof Error ? x.message : 'No se pudo mandar el mail.'))
               }}
             >
-              Es mi primera vez u olvidé mi clave
+              Olvidé mi clave
             </button>
           )}
         </form>
       )}
+    </main>
+  )
+}
+
+/** Llegó con su link de invitación: elige su clave y queda adentro, sin pasar por el mail. */
+function Registro({ codigo }: { codigo: string }) {
+  const { acciones } = useDatos()
+  const [mail, setMail] = useState('')
+  const [clave, setClave] = useState('')
+  const [otra, setOtra] = useState('')
+  const [error, setError] = useState('')
+  const [creando, setCreando] = useState(false)
+  return (
+    <main className="ingreso">
+      <img src="./logo.png" alt="Yamandú" width="240" />
+      <h1>Bienvenido al panel</h1>
+      <p className="bajada">Este link es tu invitación. Poné tu mail y elegí una clave: con eso vas a entrar siempre. Adentro te espera Yamandú para armar tu parte.</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (clave.length < 8) return setError('Usá al menos 8 caracteres en la clave.')
+          if (clave !== otra) return setError('Las dos claves no coinciden.')
+          setError('')
+          setCreando(true)
+          acciones.registrar(mail, clave, codigo).catch((x) => {
+            setCreando(false)
+            setError(x instanceof Error ? x.message : 'No pudimos crear tu cuenta.')
+          })
+        }}
+      >
+        <label>Tu mail<input type="email" autoComplete="username" required value={mail} onChange={(e) => setMail(e.target.value)} /></label>
+        <label>Elegí tu clave<input type="password" autoComplete="new-password" required value={clave} onChange={(e) => setClave(e.target.value)} /></label>
+        <label>Repetila<input type="password" autoComplete="new-password" required value={otra} onChange={(e) => setOtra(e.target.value)} /></label>
+        {error && <p className="nota aviso" role="alert">{error}</p>}
+        <button className="boton primario grande" disabled={creando}>{creando ? 'Creando tu cuenta…' : 'Crear mi cuenta y entrar'}</button>
+        <a className="enlace" href="#/">Ya tengo cuenta</a>
+      </form>
     </main>
   )
 }
@@ -122,6 +159,7 @@ export function App() {
     )
   }
   if (eligeClave) return <ElegirClave />
+  if (!yo && modo === 'nube' && seccion === 'invitacion' && parametro) return <Registro codigo={parametro} />
   if (!yo) return (
     <>
       <Ingreso />

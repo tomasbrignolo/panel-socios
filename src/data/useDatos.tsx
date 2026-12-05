@@ -39,6 +39,7 @@ interface Acciones {
   salir(): Promise<void>
   elegirClave(clave: string): Promise<void>
   recuperar(mail: string): Promise<void>
+  registrar(mail: string, clave: string, codigo: string): Promise<void>
   avisar(texto: string): void
   guardarAviso(s: { endpoint: string; p256dh: string; auth: string }): Promise<void>
 }
@@ -280,6 +281,14 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         setCargando(true)
         await recargar(repo)
         avisar('Clave guardada. Ya podés usar el panel.')
+      },
+      registrar: async (mail, clave, codigo) => {
+        if (!repo) return
+        await repo.registrar(mail, clave, codigo)
+        window.location.hash = '#/'
+        setCargando(true)
+        await recargar(repo)
+        avisar('Listo, ya sos parte del panel.')
       },
       recuperar: async (mail) => {
         if (!repo) return

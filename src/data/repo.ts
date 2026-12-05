@@ -17,6 +17,8 @@ export interface Repo {
   /** Llegó desde un mail de invitación o de recuperación: tiene que elegir su clave antes de entrar. */
   debeElegirClave(): boolean
   elegirClave(clave: string): Promise<void>
+  /** Crea la cuenta de un socio con el código de su link de invitación. */
+  registrar(mail: string, clave: string, codigo: string): Promise<void>
   /** Manda al mail un enlace para elegir una clave nueva. */
   recuperar(mail: string): Promise<void>
   /** Mensaje para mostrar al abrir, por ejemplo si el enlace del mail venció. */

@@ -90,6 +90,13 @@ export function repoNube(url: string, clave: string): Repo {
       if (error) throw new Error('No se pudo guardar la clave. Probá con otra más larga.')
       pideClave = false
     },
+    async registrar(mail, pass, codigo) {
+      // La base solo acepta la cuenta si el código es el de ese socio y no se usó.
+      const { data, error } = await sb.auth.signUp({ email: mail.trim(), password: pass, options: { data: { invitacion: codigo } } })
+      if (error || !data.session) {
+        throw new Error('No pudimos crear tu cuenta. Revisá que el mail sea el que le pasaste a Tomás y que este link sea el tuyo. Si ya la habías creado, entrá con tu mail y tu clave.')
+      }
+    },
     async recuperar(mail) {
       const { error } = await sb.auth.resetPasswordForEmail(mail.trim(), { redirectTo: window.location.origin + window.location.pathname })
       if (error) throw new Error('No se pudo mandar el mail. Esperá unos minutos y probá de nuevo.')
