@@ -111,3 +111,22 @@ alter table propuestas drop constraint if exists propuestas_tipo_check;
 alter table propuestas add constraint propuestas_tipo_check check (tipo in ('tarea_nueva','tarea_cumplida','dato_fecha','decision','pago','aviso','responsable'));
 drop policy if exists plantilla_cambiar on plantilla;
 create policy plantilla_cambiar on plantilla for update to authenticated using (yo() is not null) with check (yo() is not null);
+
+-- Avisos al celular: a dónde mandarle las notificaciones a cada socio. Cada uno maneja las suyas;
+-- el oyente las lee para enviar y borra las que ya no sirven.
+create table if not exists avisos_push (
+  endpoint text primary key,
+  socio_id text not null references socios(id),
+  p256dh text not null,
+  auth text not null,
+  creada_el timestamptz not null default now()
+);
+alter table avisos_push enable row level security;
+drop policy if exists avisos_push_propias on avisos_push;
+create policy avisos_push_propias on avisos_push for all to authenticated using (socio_id = yo()) with check (socio_id = yo());
+drop policy if exists avisos_push_oyente_ver on avisos_push;
+create policy avisos_push_oyente_ver on avisos_push for select to authenticated using (es_oyente());
+drop policy if exists avisos_push_oyente_borrar on avisos_push;
+create policy avisos_push_oyente_borrar on avisos_push for delete to authenticated using (es_oyente());
+drop policy if exists pagos_oyente on pagos;
+create policy pagos_oyente on pagos for select to authenticated using (es_oyente());

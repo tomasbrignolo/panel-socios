@@ -101,6 +101,10 @@ export function repoNube(url: string, clave: string): Repo {
       if (error) throw new Error('No se pudo subir el comprobante. Probá de nuevo.')
       return ruta
     },
+    async guardarAviso(socioId, s) {
+      const { error } = await sb.from('avisos_push').upsert({ endpoint: s.endpoint, socio_id: socioId, p256dh: s.p256dh, auth: s.auth })
+      if (error) throw new Error('No se pudieron activar los avisos. Probá de nuevo.')
+    },
     async abrirComprobante(ruta) {
       const { data, error } = await sb.storage.from('comprobantes').createSignedUrl(ruta, 300)
       if (error || !data) throw new Error('No se pudo abrir el comprobante.')

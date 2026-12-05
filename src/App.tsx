@@ -3,6 +3,7 @@ import { useDatos } from './data/useDatos'
 import { borrarDatosLocales } from './data/local'
 import { esVencida, reunionAbierta } from './domain/reglas'
 import { Asistente } from './ui/Asistente'
+import { Avisos } from './ui/Avisos'
 import { FichaNoche } from './ui/FichaNoche'
 import { Ideas } from './ui/Ideas'
 import { Plata } from './ui/Plata'
@@ -166,6 +167,7 @@ export function App() {
 
       <main className="contenido">
         {!seccion && <Inicio />}
+        <Avisos />
         {seccion === 'tareas' && <Tareas socioId={parametro} />}
         {seccion === 'fechas' && <Fechas />}
         {seccion === 'fecha' && parametro && <FichaNoche key={parametro} id={parametro} />}

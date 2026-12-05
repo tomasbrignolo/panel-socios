@@ -88,6 +88,9 @@ export function repoLocal(almacen: Storage): Repo {
       comprobantes.set(ruta, URL.createObjectURL(archivo))
       return ruta
     },
+    async guardarAviso() {
+      // En la versión de prueba no hay a quién avisarle.
+    },
     async abrirComprobante(ruta) {
       const u = comprobantes.get(ruta)
       if (!u) throw new Error('En la versión de prueba los comprobantes no se guardan al recargar.')

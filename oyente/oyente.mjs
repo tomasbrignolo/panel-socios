@@ -19,7 +19,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url))
 // Grupos que escucha, separados por "|". Solo estos: ningún otro chat se lee.
 const GRUPOS = (process.env.OYENTE_GRUPOS ?? 'YAMANDÚ 2581|YMDN Com.|YAMANDO ADMIN PROJECTS|Remitos - Facturas - Pedidos - Yamandu').split('|')
 const WHATSAPP = join(homedir(), 'Library/Group Containers/group.net.whatsapp.WhatsApp.shared')
-const CARPETA = join(homedir(), 'Library/Application Support/yamandu-oyente')
+export const CARPETA = join(homedir(), 'Library/Application Support/yamandu-oyente')
 const ESTADO = join(CARPETA, 'estado.json')
 const MODELO = 'claude-opus-5-5'
 const MAX_MENSAJES = 350
@@ -158,7 +158,7 @@ function bloquesDeAdjuntos(tramo) {
 
 // ---------- credenciales: solo en el llavero de la Mac ----------
 
-function secreto(cuenta) {
+export function secreto(cuenta) {
   try {
     return execFileSync('security', ['find-generic-password', '-s', 'yamandu-oyente', '-a', cuenta, '-w']).toString().trim()
   } catch {
@@ -177,7 +177,7 @@ function leerEnv() {
 
 // ---------- panel ----------
 
-async function conectarPanel() {
+export async function conectarPanel() {
   const { createClient } = await import('@supabase/supabase-js')
   const env = leerEnv()
   const sb = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } })
@@ -346,7 +346,7 @@ export function aContexto(novedades, tramo, grupo) {
 
 // ---------- corrida ----------
 
-const fechaLocal = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Cordoba' })
+export const fechaLocal = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Cordoba' })
 
 async function correr() {
   if (REPASO && !desdeArg) throw new Error('El repaso necesita --desde AAAA-MM-DD.')
@@ -402,6 +402,17 @@ async function correr() {
     if (!REPASO) writeFileSync(ESTADO, JSON.stringify({ ultimoPk: marcas, ultimaCorrida: new Date().toISOString() }))
     log(`   ${filas.length} propuestas cargadas, ${apuntes ? novedades.length : 0} novedades para Yamandú. Uso: ${uso.input_tokens} de entrada, ${uso.output_tokens} de salida.`)
     if (mensajes.length === MAX_MENSAJES) log('   Quedan más mensajes: se procesan en la próxima corrida.')
+  }
+
+  // Los recordatorios al celular salen en cada pasada normal, haya o no mensajes nuevos.
+  if (!SECO && !REPASO && !EXPORTAR) {
+    try {
+      sb ??= await conectarPanel()
+      const { avisar } = await import('./avisar.mjs')
+      await avisar(sb, hoy, { archivoEstado: join(CARPETA, 'avisos.json'), clavePrivada: secreto('vapid'), log })
+    } catch (e) {
+      log(`Avisos: no se pudieron mandar (${e.message}).`)
+    }
   }
 
   if (EXPORTAR) {

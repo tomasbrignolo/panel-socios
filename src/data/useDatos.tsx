@@ -40,6 +40,7 @@ interface Acciones {
   elegirClave(clave: string): Promise<void>
   recuperar(mail: string): Promise<void>
   avisar(texto: string): void
+  guardarAviso(s: { endpoint: string; p256dh: string; auth: string }): Promise<void>
 }
 
 interface Contexto {
@@ -237,6 +238,9 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         } catch (e) {
           avisar(e instanceof Error ? e.message : 'No se pudo subir el comprobante.')
         }
+      },
+      guardarAviso: async (s) => {
+        if (repo && yo) await repo.guardarAviso(yo.id, s)
       },
       comprobante: async (p) => {
         if (!repo || !p.comprobante) throw new Error('Ese movimiento no tiene comprobante.')

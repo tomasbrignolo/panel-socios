@@ -25,6 +25,8 @@ export interface Repo {
   subirComprobante(archivo: File, id: string): Promise<string>
   /** Una dirección temporal para abrir un comprobante guardado. */
   abrirComprobante(ruta: string): Promise<string>
+  /** Guarda a dónde mandarle los avisos a este socio en este dispositivo. */
+  guardarAviso(socioId: string, s: { endpoint: string; p256dh: string; auth: string }): Promise<void>
   /** Dónde atiende el asistente y con qué credenciales. Vacío si no está disponible. */
   asistente(): Promise<{ url: string; cabeceras: Record<string, string> } | null>
 }
