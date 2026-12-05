@@ -143,12 +143,14 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
 
 /** Algo que el asistente escuchó en el grupo. No entra al panel hasta que alguien lo confirma. */
 export function FilaPropuesta({ p }: { p: Propuesta }) {
-  const { datos, acciones } = useDatos()
+  const { datos, yo, acciones } = useDatos()
   const quien = datos.socios.find((s) => s.id === p.dijo)
+  const traspaso = p.tipo === 'responsable'
+  const meToca = !traspaso || p.datos.responsableId === yo?.id
   const hora = p.dichoEl.slice(11, 16)
   const d = p.datos
   const detalle = [
-    d.responsableId && `Para ${datos.socios.find((s) => s.id === d.responsableId)?.nombre ?? d.responsableId}`,
+    !traspaso && d.responsableId && `Para ${datos.socios.find((s) => s.id === d.responsableId)?.nombre ?? d.responsableId}`,
     d.fecha && `${p.tipo === 'pago' ? 'del' : 'para el'} ${fechaCorta(d.fecha)}`,
     d.nocheDia && `Fecha del ${fechaCorta(d.nocheDia)}`,
     d.campo && d.valor && `${d.campo}: ${d.valor}`,
@@ -187,8 +189,9 @@ export function FilaPropuesta({ p }: { p: Propuesta }) {
       )}
       {p.duda && <p className="nota aviso">{p.duda}</p>}
       <div className="renglon">
-        <button className="boton primario" onClick={() => acciones.confirmarPropuesta(p)}>Confirmar</button>
-        <button className="boton" onClick={() => acciones.descartarPropuesta(p)}>Descartar</button>
+        {meToca && <button className="boton primario" onClick={() => acciones.confirmarPropuesta(p)}>{traspaso ? 'Lo tomo' : 'Confirmar'}</button>}
+        {(meToca || p.dijo === yo?.id) && <button className="boton" onClick={() => acciones.descartarPropuesta(p)}>{traspaso ? (meToca ? 'No es mío' : 'Retirar') : 'Descartar'}</button>}
+        {!meToca && <small>Espera a que {datos.socios.find((x) => x.id === d.responsableId)?.nombre} lo acepte.</small>}
         {d.comprobante && <button className="boton" onClick={verAdjunto}>Ver adjunto</button>}
       </div>
     </li>

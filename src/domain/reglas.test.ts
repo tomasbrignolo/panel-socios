@@ -11,6 +11,7 @@ import {
   confirmarPropuesta,
   descartarPropuesta,
   deudaPlata,
+  cambiarResponsablePaso,
   textoParaTablero,
   crearDecision,
   crearTarea,
@@ -448,5 +449,49 @@ describe('deuda para el tablero', () => {
     expect(texto).toContain('DEUDA PENDIENTE: $5.000.000 (vencido: $500.000)')
     expect(texto).toContain('- Visconti: $2.000.000 · vencido $500.000 · próximo vencimiento 10/12/2026 · 2 pendientes')
     expect(texto).toContain('- diciembre 2026: entró $900.000 · salió $400.000 · saldo $500.000')
+  })
+})
+
+describe('quién se ocupa de cada paso', () => {
+  const socios: Socio[] = [
+    { id: 'tomas', nombre: 'Tomás', area: 'comunicacion', esAdmin: true },
+    { id: 'fabri', nombre: 'Fabri', area: 'operacion', esAdmin: false },
+  ]
+  const paso: PasoPlantilla = { clave: 'cobertura', titulo: 'Cobertura de foto y video contratada', responsableId: 'tomas', area: 'comunicacion', dias: -5, formatos: [] }
+  const tarea = (x: Partial<Tarea>): Tarea => ({ id: 't1', titulo: 'Cobertura', responsableId: 'tomas', creadorId: 'tomas', area: 'comunicacion', fechaCompromiso: '2026-12-20', estado: 'en_curso', hechaEl: null, nocheId: null, paso: 'cobertura', origen: 'checklist', creadaEl: '2026-12-01T10:00:00', historial: [], ...x })
+  const base = (tareas: Tarea[]): Datos => ({ socios, tareas, noches: [], plantilla: [paso], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [] })
+  const ahora = '2026-12-04T12:00:00'
+
+  it('pasárselo a otro queda pendiente hasta que lo acepte', () => {
+    const datos = base([tarea({})])
+    const c = cambiarResponsablePaso('cobertura', 'fabri', 'Lo contrata Fabri', datos, socios[0], '2026-12-04', ahora)
+    expect(c.aplicado).toBe(false)
+    expect(c.plantilla).toBeUndefined()
+    expect(c.propuestas[0]).toMatchObject({ tipo: 'responsable', estado: 'pendiente', dijo: 'tomas', datos: { pasoClave: 'cobertura', responsableId: 'fabri' } })
+
+    const conPropuesta = { ...datos, propuestas: c.propuestas }
+    expect(() => confirmarPropuesta(c.propuestas[0], conPropuesta, socios[0], '2026-12-04', ahora)).toThrow(/Fabri/)
+    expect(() => cambiarResponsablePaso('cobertura', 'fabri', '', conPropuesta, socios[0], '2026-12-04', ahora)).toThrow(/pendiente/)
+
+    const r = confirmarPropuesta(c.propuestas[0], conPropuesta, socios[1], '2026-12-04', ahora)
+    expect(r.plantilla![0]).toMatchObject({ clave: 'cobertura', responsableId: 'fabri', area: 'operacion' })
+    expect(r.tareas![0]).toMatchObject({ id: 't1', responsableId: 'fabri' })
+  })
+
+  it('tomar un paso es inmediato y no arrastra las tareas vencidas', () => {
+    const datos = base([tarea({}), tarea({ id: 't2', fechaCompromiso: '2026-12-01' }), tarea({ id: 't3', estado: 'hecha' })])
+    const c = cambiarResponsablePaso('cobertura', 'fabri', '', datos, socios[1], '2026-12-04', ahora)
+    expect(c.aplicado).toBe(true)
+    expect(c.propuestas).toEqual([])
+    expect(c.tareas!.map((t) => t.id)).toEqual(['t1'])
+  })
+})
+
+describe('el agente carga plata', () => {
+  it('carga un pendiente con vencimiento', () => {
+    const yo: Socio = { id: 'tincho', nombre: 'Tincho', area: 'finanzas', esAdmin: false }
+    const datos = { socios: [yo], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [] } as Datos
+    const r = ejecutarHerramienta('cargar_movimiento', { tipo: 'egreso', estado: 'pendiente', a_quien: 'Visconti', monto: 1500000, fecha: '2026-12-10', medio: '', nota: 'Cuota' }, { datos, yo, hoy: '2026-12-04', ahora: '2026-12-04T12:00:00' })
+    expect(r.cambios.pagos![0]).toMatchObject({ aQuien: 'Visconti', monto: 1500000, estado: 'pendiente', vence: '2026-12-10', tipo: 'egreso' })
   })
 })

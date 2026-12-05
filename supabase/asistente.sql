@@ -104,3 +104,10 @@ create policy comprobantes_subir on storage.objects for insert to authenticated 
 -- El oyente sube los remitos, facturas y comprobantes que llegan por WhatsApp, solo a su carpeta.
 drop policy if exists comprobantes_oyente on storage.objects;
 create policy comprobantes_oyente on storage.objects for insert to authenticated with check (bucket_id = 'comprobantes' and es_oyente() and name like 'wa/%');
+
+-- Cambios de responsable desde la charla con el agente: quedan como propuesta hasta que
+-- los acepta quien pasa a hacerse cargo, y ahí cualquier socio puede actualizar la plantilla.
+alter table propuestas drop constraint if exists propuestas_tipo_check;
+alter table propuestas add constraint propuestas_tipo_check check (tipo in ('tarea_nueva','tarea_cumplida','dato_fecha','decision','pago','aviso','responsable'));
+drop policy if exists plantilla_cambiar on plantilla;
+create policy plantilla_cambiar on plantilla for update to authenticated using (yo() is not null) with check (yo() is not null);

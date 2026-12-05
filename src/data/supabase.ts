@@ -33,7 +33,13 @@ export function repoNube(url: string, clave: string): Repo {
 
   async function guardar(tabla: Tabla, filas: Fila[]) {
     if (!filas.length) return
-    const { error } = await sb.from(tabla).upsert(filas.map((f) => convertir(f, aSnake)))
+    // En la plantilla el id lo calcula la base a partir de la clave.
+    const listas = filas.map((f) => {
+      const c = convertir(f, aSnake) as Record<string, unknown>
+      if (tabla === 'plantilla') delete c.id
+      return c
+    })
+    const { error } = await sb.from(tabla).upsert(listas, tabla === 'plantilla' ? { onConflict: 'clave' } : undefined)
     // Los mensajes de las reglas de la base ya vienen en español.
     if (error) throw new Error(error.message)
   }

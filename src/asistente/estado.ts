@@ -23,6 +23,11 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     for (const t of cerradas) lineas.push(`- ${nombre(t.responsableId)}: ${t.titulo} · hecha ${t.hechaEl}`)
   }
 
+  lineas.push('', 'PASOS DE PREPARACIÓN DE CADA FECHA (quién se ocupa de qué; de acá salen las tareas de cada noche)')
+  for (const p of [...d.plantilla].sort((a, b) => a.dias - b.dias)) {
+    lineas.push(`- [${p.clave}] ${p.titulo} · a cargo de ${nombre(p.responsableId)} · ${p.dias < 0 ? `${-p.dias} días antes` : `${p.dias} días después`}`)
+  }
+
   lineas.push('', 'FECHAS (noches)')
   const noches = d.noches.filter((n) => n.dia >= desde && n.dia <= R.sumarDias(hoy, 60)).sort((a, b) => (a.dia < b.dia ? -1 : 1))
   for (const n of noches) {

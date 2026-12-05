@@ -1,5 +1,5 @@
 import * as R from '../domain/reglas'
-import { FORMATOS, INGRESOS, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type Propuesta, type Recuerdo, type Socio, type Sugerencia, type Tarea } from '../domain/types'
+import { FORMATOS, INGRESOS, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Propuesta, type Recuerdo, type Socio, type Sugerencia, type Tarea } from '../domain/types'
 
 export interface Entorno {
   datos: Datos
@@ -9,7 +9,7 @@ export interface Entorno {
 }
 
 export interface Resultado {
-  cambios: { tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[] }
+  cambios: { plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[] }
   /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
   texto: string
 }
@@ -116,6 +116,30 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
       if (!p) throw new R.ErrorRegla('No existe una propuesta con ese id.')
       if (e.accion === 'descartar') return { cambios: R.descartarPropuesta(p, yo.id, ahora), texto: `Descartada: "${p.resumen}".` }
       return { cambios: R.confirmarPropuesta(p, datos, yo, hoy, ahora), texto: `Confirmada y cargada en el panel: "${p.resumen}".` }
+    }
+    case 'cambiar_responsable_paso': {
+      const { aplicado, ...cambios } = R.cambiarResponsablePaso(cadena(e.paso_clave), cadena(e.nuevo_responsable_id), cadena(e.motivo), datos, yo, hoy, ahora)
+      const paso = datos.plantilla.find((x) => x.clave === e.paso_clave)!
+      const nuevo = socio(e.nuevo_responsable_id)!
+      const pasadas = cambios.tareas?.length ? ` Se le pasaron ${cambios.tareas.length} tareas abiertas de ese paso.` : ''
+      return {
+        cambios,
+        texto: aplicado
+          ? `Listo: "${paso.titulo}" ahora está a cargo de ${nuevo.nombre} en todas las fechas.${pasadas}`
+          : `Quedó pendiente: "${paso.titulo}" pasa a ${nuevo.nombre} cuando ${nuevo.nombre} lo acepte. Lo va a ver al entrar al panel. Hasta entonces sigue como estaba.`,
+      }
+    }
+    case 'cargar_movimiento': {
+      const estado = e.estado === 'pendiente' ? 'pendiente' : 'hecho'
+      const tipo = e.tipo === 'ingreso' ? 'ingreso' : 'egreso'
+      const fecha = e.fecha ? dia(e.fecha, 'La fecha') : hoy
+      const p = R.crearMovimiento(
+        { tipo, estado, aQuien: cadena(e.a_quien), monto: Number(e.monto), dia: fecha, vence: estado === 'pendiente' ? fecha : null, medio: cadena(e.medio), nota: cadena(e.nota) },
+        yo.id,
+        hoy,
+      )
+      const que = tipo === 'ingreso' ? (estado === 'pendiente' ? 'A cobrar de' : 'Ingreso de') : estado === 'pendiente' ? 'A pagar a' : 'Egreso a'
+      return { cambios: { pagos: [p] }, texto: `Cargado en Plata: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''}. El comprobante se adjunta desde Plata.` }
     }
     case 'anotar_sugerencia': {
       const s = R.crearSugerencia(cadena(e.texto), yo.id, ahora)

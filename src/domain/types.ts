@@ -130,7 +130,7 @@ export interface Decision {
   tipo: 'decision' | 'aviso'
 }
 
-export type TipoPropuesta = 'tarea_nueva' | 'tarea_cumplida' | 'dato_fecha' | 'decision' | 'pago' | 'aviso'
+export type TipoPropuesta = 'tarea_nueva' | 'tarea_cumplida' | 'dato_fecha' | 'decision' | 'pago' | 'aviso' | 'responsable'
 
 export const TIPOS_PROPUESTA: Record<TipoPropuesta, string> = {
   tarea_nueva: 'Tarea nueva',
@@ -139,6 +139,7 @@ export const TIPOS_PROPUESTA: Record<TipoPropuesta, string> = {
   decision: 'Decisión',
   pago: 'Pago',
   aviso: 'Aviso',
+  responsable: 'Cambio de responsable',
 }
 
 /** Campos de una fecha que el asistente puede proponer cambiar. */
@@ -146,6 +147,8 @@ export const CAMPOS_FECHA = ['titulo', 'formato', 'horarios', 'ingreso', 'precio
 export type CampoFecha = (typeof CAMPOS_FECHA)[number]
 
 export interface DatosPropuesta {
+  /** Para un cambio de responsable: el paso de la plantilla que cambia de manos. */
+  pasoClave?: string | null
   titulo?: string | null
   responsableId?: string | null
   fecha?: string | null

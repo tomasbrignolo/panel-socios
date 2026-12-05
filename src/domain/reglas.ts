@@ -496,6 +496,7 @@ export interface Cambios {
   noches?: Noche[]
   decisiones?: Decision[]
   pagos?: Pago[]
+  plantilla?: PasoPlantilla[]
   propuestas: Propuesta[]
 }
 
@@ -521,6 +522,14 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
   const d = p.datos
   const esSocio = (id: string | null | undefined): id is string => !!id && datos.socios.some((s) => s.id === id)
   const autor = esSocio(p.dijo) ? p.dijo : yo.id
+
+  if (p.tipo === 'responsable') {
+    const paso = datos.plantilla.find((x) => x.clave === d.pasoClave)
+    const nuevo = datos.socios.find((s) => s.id === d.responsableId)
+    if (!paso || !nuevo) throw new ErrorRegla('Ese paso ya no existe. Descartá esta propuesta.')
+    if (nuevo.id !== yo.id) throw new ErrorRegla(`Esto lo tiene que aceptar ${nuevo.nombre}: pasa a estar a su cargo.`)
+    return { propuestas: [cerrada], ...aplicarResponsablePaso(paso, nuevo, datos, yo.id, hoy, ahora) }
+  }
 
   if (p.tipo === 'tarea_nueva') {
     if (!esSocio(d.responsableId)) throw new ErrorRegla('Falta saber de quién es la tarea. Cargala a mano y descartá esta propuesta.')
@@ -594,6 +603,57 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
   }
   return { propuestas: [cerrada], pagos: [pago] }
 }
+
+// ---------- quién se ocupa de cada paso ----------
+
+/** Cambia el responsable de un paso y le pasa sus tareas abiertas que todavía no vencieron. */
+function aplicarResponsablePaso(paso: PasoPlantilla, nuevo: Socio, datos: Datos, quien: string, hoy: string, ahora: string) {
+  const antes = datos.socios.find((s) => s.id === paso.responsableId)?.nombre ?? paso.responsableId
+  const tareas = datos.tareas
+    .filter((t) => t.paso === paso.clave && t.responsableId === paso.responsableId && estaAbierta(t) && !esVencida(t, hoy))
+    .map((t) => ({
+      ...t,
+      responsableId: nuevo.id,
+      area: nuevo.area,
+      historial: [...t.historial, { cuando: ahora, por: quien, que: `Pasó de ${antes} a ${nuevo.nombre}: cambió quién se ocupa de este paso.` }],
+    }))
+  // La plantilla se identifica por su clave; el id es para que el panel la ubique.
+  const fila = { ...paso, id: paso.clave, responsableId: nuevo.id, area: nuevo.area } as PasoPlantilla
+  return { plantilla: [fila], tareas }
+}
+
+/**
+ * Tomar un paso es inmediato. Pasárselo a otro queda pendiente hasta que
+ * esa persona lo acepte: nadie se saca algo de encima sin que el otro se entere.
+ */
+export function cambiarResponsablePaso(clave: string, nuevoId: string, motivo: string, datos: Datos, yo: Socio, hoy: string, ahora: string): Cambios & { aplicado: boolean } {
+  const paso = datos.plantilla.find((x) => x.clave === clave)
+  if (!paso) throw new ErrorRegla('No existe ese paso en la preparación de las fechas.')
+  const nuevo = datos.socios.find((s) => s.id === nuevoId)
+  if (!nuevo) throw new ErrorRegla('No existe ese socio.')
+  if (paso.responsableId === nuevo.id) throw new ErrorRegla(`"${paso.titulo}" ya está a cargo de ${nuevo.nombre}.`)
+  if (nuevo.id === yo.id) return { propuestas: [], aplicado: true, ...aplicarResponsablePaso(paso, nuevo, datos, yo.id, hoy, ahora) }
+  if (datos.propuestas.some((p) => p.estado === 'pendiente' && p.tipo === 'responsable' && p.datos.pasoClave === clave))
+    throw new ErrorRegla('Ya hay un cambio de responsable pendiente para ese paso.')
+  const antes = datos.socios.find((s) => s.id === paso.responsableId)?.nombre ?? paso.responsableId
+  const propuesta: Propuesta = {
+    id: nuevoId_('p'),
+    tipo: 'responsable',
+    resumen: `"${paso.titulo}" pasa de ${antes} a ${nuevo.nombre}`,
+    cita: motivo.trim(),
+    dijo: yo.id,
+    dichoEl: ahora,
+    confianza: 'alta',
+    duda: '',
+    datos: { pasoClave: clave, responsableId: nuevo.id },
+    estado: 'pendiente',
+    resueltaPor: null,
+    resueltaEl: null,
+    creadaEl: ahora,
+  }
+  return { propuestas: [propuesta], aplicado: false }
+}
+const nuevoId_ = nuevoId
 
 // ---------- sugerencias para el panel ----------
 
