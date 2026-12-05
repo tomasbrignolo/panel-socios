@@ -14,6 +14,9 @@ const MAX_VUELTAS = 8
 const CARA = `${import.meta.env.BASE_URL}yamandu.png`
 const claveCharla = (id: string) => `yamandu-charla-${id}`
 const clavePresentado = (id: string) => `yamandu-presentado-${id}`
+const claveApertura = (id: string) => `yamandu-apertura-${id}`
+/** Recargar la página enseguida no cuenta como volver a entrar. */
+const PAUSA_APERTURA = 10 * 60 * 1000
 
 interface Guardado {
   dia: string
@@ -50,20 +53,20 @@ export function Asistente() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yo?.id])
 
-  // Yamandú habla primero: una vez por día, apenas entra cada socio. La charla del día se conserva.
+  // Yamandú habla primero cada vez que alguien abre el panel. La charla del día se conserva.
   useEffect(() => {
     if (!yo || !disponible) return
     const guardada = leerCharla(yo.id, hoy)
-    if (guardada) {
-      historial.current = guardada.historial
-      setBurbujas(guardada.burbujas)
-      return
-    }
-    historial.current = []
-    setBurbujas([])
+    historial.current = guardada?.historial ?? []
+    setBurbujas(guardada?.burbujas ?? [])
+    const reciente = Date.now() - Number(localStorage.getItem(claveApertura(yo.id)) ?? 0) < PAUSA_APERTURA
+    if (guardada && reciente) return
+    localStorage.setItem(claveApertura(yo.id), String(Date.now()))
     const primera = !localStorage.getItem(clavePresentado(yo.id))
     enviar(
-      `[Apertura del día] ${yo.nombre} acaba de entrar al panel y todavía no te escribió. ${primera ? 'Es la primera vez que hablan.' : 'Ya se conocen.'}`,
+      guardada
+        ? `[Apertura] ${yo.nombre} volvió a abrir el panel y todavía no te escribió. Hoy ya hablaron: está más arriba en esta charla.`
+        : `[Apertura del día] ${yo.nombre} acaba de entrar al panel y todavía no te escribió. ${primera ? 'Es la primera vez que hablan.' : 'Ya se conocen.'}`,
       true,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,6 +152,8 @@ export function Asistente() {
       guardarCharla(hist)
       if (apertura) {
         localStorage.setItem(clavePresentado(yo!.id), '1')
+        // No espera a que lo busquen: el chat se abre solo con lo que tiene para decir.
+        setAbierto(true)
         setNuevo(true)
       }
     } catch (e) {
