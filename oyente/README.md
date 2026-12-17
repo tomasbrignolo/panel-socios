@@ -60,7 +60,8 @@ Sin esa clave usa la copia `instagram.json` de la carpeta del oyente, si tiene m
 
 ## Límites
 
-- Lee un solo grupo, el que se llame como indica `GRUPO` en `oyente.mjs`.
+- Lee solo los grupos de la lista `GRUPOS` de `oyente.mjs`. De "PAGOS / ADM ALMAS" se pide proponer solo lo que involucra a Yamandú.
+- Si WhatsApp rearma su base y renumera los mensajes, sigue desde la fecha del último leído.
 - Depende de que esta Mac esté prendida y WhatsApp de escritorio sincronizado.
 - Procesa hasta 350 mensajes por corrida.
 - Los audios transcriptos tienen errores: toda cifra que salga de un audio llega marcada "con dudas".

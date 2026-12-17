@@ -8,8 +8,8 @@ self.addEventListener('push', (e) => {
   e.waitUntil(
     self.registration.showNotification(d.titulo || 'Yamandú', {
       body: d.cuerpo || '',
-      icon: 'icono-192.png',
-      badge: 'icono-192.png',
+      icon: 'logo-app-192.png',
+      badge: 'logo-app-192.png',
       tag: d.etiqueta || 'yamandu',
       data: { ruta: d.ruta || '' },
     }),
