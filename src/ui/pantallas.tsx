@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { pedir } from '../asistente/cliente'
 import { estadoDelPanel } from '../asistente/estado'
 import { useDatos } from '../data/useDatos'
 import {
+  escuchadoPara,
   esVencida,
   estaAbierta,
   faltantes,
@@ -11,16 +12,16 @@ import {
   lunesDe,
   nombreNoche,
   porFecha,
-  propuestasPendientes,
   proximasNoches,
   repasoReunion,
   resumenSemana,
   reunionAbierta,
   situacionNoche,
   sumarDias,
+  tableroDe,
   type SituacionNoche,
 } from '../domain/reglas'
-import { AREAS, FORMATOS, type Noche } from '../domain/types'
+import { AREAS, FORMATOS, type Bloque, type Noche } from '../domain/types'
 import { FilaPropuesta, FilaTarea, Inicial, NuevaTarea, Seccion, Vacio, ir } from './comunes'
 
 const SITUACION: Record<SituacionNoche, string> = {
@@ -98,8 +99,36 @@ function Aconseja() {
   )
 }
 
+/** Lo que hay que pagar o cobrar en las próximas dos semanas, y lo atrasado. */
+function PlataQueViene() {
+  const { datos, hoy } = useDatos()
+  const hasta = sumarDias(hoy, 14)
+  const vienen = datos.pagos
+    .filter((p) => p.estado === 'pendiente' && (!p.vence || p.vence <= hasta))
+    .sort((a, b) => ((a.vence ?? '9') < (b.vence ?? '9') ? -1 : 1))
+  return (
+    <Seccion titulo="Pagos y cobros que vienen" extra={<button className="enlace" onClick={() => ir('/plata')}>Ver Plata</button>}>
+      {vienen.length === 0 ? (
+        <Vacio>Nada para pagar ni cobrar en las próximas dos semanas.</Vacio>
+      ) : (
+        <ul className="lista">
+          {vienen.map((p) => (
+            <li key={p.id} className={`movimiento ${p.vence && p.vence < hoy ? 'atrasado' : ''}`}>
+              <div className="movimiento-linea">
+                <b>{p.tipo === 'ingreso' ? 'Cobrar a' : 'Pagar a'} {p.aQuien}</b>
+                <strong>${p.monto.toLocaleString('es-AR')}</strong>
+              </div>
+              <small>{p.vence ? `${p.vence < hoy ? 'Venció' : 'Vence'} ${fechaCorta(p.vence)}` : 'Sin fecha'}{p.nota && ` · ${p.nota}`}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Seccion>
+  )
+}
+
 export function Inicio() {
-  const { datos, yo, hoy } = useDatos()
+  const { datos, yo, hoy, acciones } = useDatos()
   const semana = resumenSemana(datos, hoy)
   const lunes = lunesDe(hoy)
   const noches = proximasNoches(datos, hoy, 21)
@@ -107,37 +136,27 @@ export function Inicio() {
   const vencidas = datos.tareas.filter((t) => esVencida(t, hoy)).length
   const mias = datos.tareas.filter((t) => t.responsableId === yo?.id && estaAbierta(t)).sort(porFecha)
   const paraAceptar = mias.filter((t) => t.estado === 'propuesta')
-  const escuchado = propuestasPendientes(datos)
+  const tablero = tableroDe(datos, yo?.id ?? '')
+  const escuchado = escuchadoPara(datos, yo?.id ?? '')
 
-  return (
-    <>
-      <header className="portada">
-        <p className="sobre">Semana del {fechaCorta(lunes)} al {fechaCorta(sumarDias(lunes, 6))}</p>
-        <h1>Hola, {yo?.nombre}.</h1>
-        <p className="bajada">
-          {vencidas === 0 && sinPrograma === 0 && 'Todo al día: ninguna tarea vencida y las próximas fechas tienen programa.'}
-          {vencidas > 0 && `${vencidas === 1 ? 'Hay 1 tarea vencida' : `Hay ${vencidas} tareas vencidas`} para resolver en la reunión.`}
-          {sinPrograma > 0 && ` ${sinPrograma === 1 ? 'Hay 1 noche sin programa' : `Hay ${sinPrograma} noches sin programa`} en las próximas tres semanas.`}
-        </p>
-      </header>
-
+  const bloques: Record<Bloque, ReactNode> = {
+    aconseja: (
       <Aconseja />
-
-      {escuchado.length > 0 && (
+    ),
+    escuchado: escuchado.length > 0 && (
         <Seccion titulo={`El asistente escuchó (${escuchado.length})`}>
           <p className="nota">Salió del grupo de WhatsApp. No entra al panel hasta que alguien lo confirme.</p>
           <ul className="lista">{escuchado.slice(0, 5).map((p) => <FilaPropuesta key={p.id} p={p} />)}</ul>
           {escuchado.length > 5 && <p className="nota">Y {escuchado.length - 5} más. Confirmá o descartá estas para ver las siguientes.</p>}
         </Seccion>
-      )}
-
-      {paraAceptar.length > 0 && (
+      ),
+    pedidos: paraAceptar.length > 0 && (
         <Seccion titulo="Te pidieron esto">
           <p className="nota">Ponele fecha a cada una para tomarla. Tocá la tarea para verla.</p>
           <ul className="lista">{paraAceptar.map((t) => <FilaTarea key={t.id} t={t} />)}</ul>
         </Seccion>
-      )}
-
+      ),
+    semana: (
       <Seccion titulo="La semana de los cinco" extra={<button className="enlace" onClick={() => ir('/tareas')}>Ver tareas</button>}>
         <ul className="semana">
           {semana.map((r) => (
@@ -165,11 +184,13 @@ export function Inicio() {
           ))}
         </ul>
       </Seccion>
-
+    ),
+    fechas: (
       <Seccion titulo="Próximas fechas" extra={<button className="enlace" onClick={() => ir('/fechas')}>Ver calendario</button>}>
         <ul className="lista">{noches.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
       </Seccion>
-
+    ),
+    mio: (
       <Seccion titulo="Lo tuyo">
         {mias.filter((t) => t.estado === 'en_curso').length === 0 ? (
           <Vacio>No tenés tareas en curso.</Vacio>
@@ -178,6 +199,29 @@ export function Inicio() {
         )}
         <NuevaTarea />
       </Seccion>
+    ),
+    plata: <PlataQueViene />,
+  }
+
+  return (
+    <>
+      <header className="portada">
+        <p className="sobre">Semana del {fechaCorta(lunes)} al {fechaCorta(sumarDias(lunes, 6))}</p>
+        <h1>Hola, {yo?.nombre}.</h1>
+        <p className="bajada">
+          {vencidas === 0 && sinPrograma === 0 && 'Todo al día: ninguna tarea vencida y las próximas fechas tienen programa.'}
+          {vencidas > 0 && `${vencidas === 1 ? 'Hay 1 tarea vencida' : `Hay ${vencidas} tareas vencidas`} para resolver en la reunión.`}
+          {sinPrograma > 0 && ` ${sinPrograma === 1 ? 'Hay 1 noche sin programa' : `Hay ${sinPrograma} noches sin programa`} en las próximas tres semanas.`}
+        </p>
+      </header>
+
+      {tablero.inicio.map((b) => <Fragment key={b}>{bloques[b]}</Fragment>)}
+
+      {tablero.propio && (
+        <p className="nota">
+          Este tablero lo armaste con Yamandú. <button className="enlace" onClick={acciones.tableroDeFabrica}>Volver al original</button>
+        </p>
+      )}
     </>
   )
 }

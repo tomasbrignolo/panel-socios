@@ -41,6 +41,8 @@ interface Acciones {
   recuperar(mail: string): Promise<void>
   registrar(mail: string, clave: string, codigo: string): Promise<void>
   avisar(texto: string): void
+  /** Vuelve el tablero de quien está adentro a como viene de fábrica. */
+  tableroDeFabrica(): void
   guardarAviso(s: { endpoint: string; p256dh: string; auth: string }): Promise<void>
 }
 
@@ -60,7 +62,7 @@ interface Contexto {
 const MAX_COMPROBANTE = 10 * 1024 * 1024
 
 const Ctx = createContext<Contexto | null>(null)
-const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [] }
+const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [] }
 
 function mezclar<T extends { id: string }>(lista: T[], filas: T[]): T[] {
   const porId = new Map(filas.map((f) => [f.id, f]))
@@ -196,6 +198,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
           const c = R.confirmarPropuesta(p, datos, yo!, hoy, ahora())
           guardar({
             propuestas: filas(c.propuestas),
+            ...(c.plantilla && { plantilla: filas(c.plantilla) }),
             ...(c.tareas && { tareas: filas(c.tareas) }),
             ...(c.noches && { noches: filas(c.noches) }),
             ...(c.decisiones && { decisiones: filas(c.decisiones) }),
@@ -253,6 +256,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         await guardarYEsperar(r.cambios as Partial<Record<Tabla, Fila[]>>)
         return r.texto
       },
+      tableroDeFabrica: () => intentar(() => guardar({ preferencias: filas([{ id: yo!.id, inicio: [], secciones: [], escuchado: [] }]) })),
       leerDatos: () => ultimos.current,
       guardarConsejo: async (texto) => {
         if (!yo || ultimos.current.consejos.some((c) => c.dia === hoy)) return

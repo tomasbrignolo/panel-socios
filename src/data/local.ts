@@ -1,13 +1,13 @@
-import { generarNoches } from '../domain/reglas'
+import { generarNoches, tareasDeRutinas } from '../domain/reglas'
 import type { Datos, Tabla } from '../domain/types'
 import type { Fila, Repo } from './repo'
 import { SOCIOS, datosIniciales } from './seed'
 
 const CLAVE = 'yamandu-panel-v2'
 const CLAVE_YO = 'yamandu-panel-yo'
-const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos']
+const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias']
 /** Tablas que se sumaron después: si faltan en datos guardados antes, arrancan vacías. */
-const NUEVAS: Tabla[] = ['sugerencias', 'memoria', 'consejos']
+const NUEVAS: Tabla[] = ['sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias']
 
 type Guardado = Pick<Datos, Tabla>
 
@@ -45,6 +45,11 @@ export function repoLocal(almacen: Storage): Repo {
       const nuevas = generarNoches(hoy, 8, d.noches)
       if (nuevas.length) {
         d = { ...d, noches: [...d.noches, ...nuevas] }
+        escribir(d)
+      }
+      const rutinarias = tareasDeRutinas({ socios: SOCIOS, ...d }, hoy, new Date().toISOString().slice(0, 19))
+      if (rutinarias.length) {
+        d = { ...d, tareas: [...d.tareas, ...rutinarias] }
         escribir(d)
       }
       return { socios: SOCIOS, ...d }

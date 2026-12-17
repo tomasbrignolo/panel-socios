@@ -106,5 +106,5 @@ export function datosIniciales(hoy: string): Datos {
     },
   ]
 
-  return { socios: SOCIOS, tareas, noches, plantilla: PLANTILLA, reuniones: [], decisiones: [], propuestas, pagos: [], sugerencias: [], memoria: [], consejos: [] }
+  return { socios: SOCIOS, tareas, noches, plantilla: PLANTILLA, reuniones: [], decisiones: [], propuestas, pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [] }
 }

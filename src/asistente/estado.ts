@@ -1,5 +1,5 @@
 import * as R from '../domain/reglas'
-import { ESTADOS_SUGERENCIA, FORMATOS, INGRESOS, type Datos } from '../domain/types'
+import { BLOQUES, ESTADOS_SUGERENCIA, FORMATOS, INGRESOS, type Datos } from '../domain/types'
 
 /** El servidor rechaza un estado de más de 60.000 letras: se deja margen. */
 export const TOPE_ESTADO = 55_000
@@ -35,8 +35,20 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   }
 
   lineas.push('', 'PASOS DE PREPARACIÓN DE CADA FECHA (quién se ocupa de qué; de acá salen las tareas de cada noche)')
-  for (const p of [...d.plantilla].sort((a, b) => a.dias - b.dias)) {
-    lineas.push(`- [${p.clave}] ${p.titulo} · a cargo de ${nombre(p.responsableId)} · ${p.dias < 0 ? `${-p.dias} días antes` : `${p.dias} días después`}`)
+  for (const p of d.plantilla.filter((x) => x.activo !== false).sort((a, b) => a.dias - b.dias)) {
+    lineas.push(`- [${p.clave}] ${p.titulo} · a cargo de ${nombre(p.responsableId)} · ${p.dias < 0 ? `${-p.dias} días antes` : `${p.dias} días después`}${p.formatos.length ? ` · solo en ${p.formatos.map((f) => FORMATOS[f]).join(', ')}` : ''}`)
+  }
+
+  const rutinas = d.rutinas.filter((r) => r.activa)
+  if (rutinas.length) {
+    lineas.push('', 'RUTINAS (cada una genera su tarea sola)')
+    for (const r of rutinas) lineas.push(`- [${r.id}] ${nombre(r.responsableId)}: ${r.titulo} · ${R.cadaCuanto(r)}`)
+  }
+
+  lineas.push('', `CÓMO VE CADA SOCIO SU PANEL (bloques de Inicio y secciones del menú, en orden). Bloques posibles: ${Object.entries(BLOQUES).map(([k, v]) => `${k} = "${v}"`).join('; ')}`)
+  for (const s of d.socios) {
+    const t = R.tableroDe(d, s.id)
+    lineas.push(`- ${s.nombre}: ${t.propio ? `Inicio: ${t.inicio.join(', ')} · menú: ${t.secciones.join(', ')} · de lo escuchado ve: ${t.escuchado.join(', ') || 'todo'}` : `de fábrica (Inicio: ${t.inicio.join(', ')} · menú: ${t.secciones.join(', ')} · de lo escuchado ve todo)`}`)
   }
 
   lineas.push('', 'FECHAS (noches)')

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDatos } from './data/useDatos'
 import { borrarDatosLocales } from './data/local'
-import { esVencida, reunionAbierta } from './domain/reglas'
+import { esVencida, reunionAbierta, tableroDe } from './domain/reglas'
 import { Asistente } from './ui/Asistente'
 import { Avisos } from './ui/Avisos'
 import { FichaNoche } from './ui/FichaNoche'
@@ -172,13 +172,14 @@ export function App() {
   const ideasNuevas = yo.esAdmin ? datos.sugerencias.filter((s) => s.estado === 'nueva').length : 0
   const plataAtrasada = datos.pagos.filter((p) => p.estado === 'pendiente' && !!p.vence && p.vence < hoy).length
   const pestanas = [
-    { ruta: '', nombre: 'Inicio' },
-    { ruta: 'tareas', nombre: 'Tareas', marca: vencidas || undefined },
-    { ruta: 'fechas', nombre: 'Fechas' },
-    { ruta: 'reunion', nombre: 'Reunión', marca: hayReunion ? '•' : undefined },
-    { ruta: 'plata', nombre: 'Plata', marca: plataAtrasada || undefined },
-    { ruta: 'ideas', nombre: 'Ideas', marca: ideasNuevas || undefined },
+    { id: 'inicio', ruta: '', nombre: 'Inicio' },
+    { id: 'tareas', ruta: 'tareas', nombre: 'Tareas', marca: vencidas || undefined },
+    { id: 'fechas', ruta: 'fechas', nombre: 'Fechas' },
+    { id: 'reunion', ruta: 'reunion', nombre: 'Reunión', marca: hayReunion ? '•' : undefined },
+    { id: 'plata', ruta: 'plata', nombre: 'Plata', marca: plataAtrasada || undefined },
+    { id: 'ideas', ruta: 'ideas', nombre: 'Ideas', marca: ideasNuevas || undefined },
   ]
+  const menu = tableroDe(datos, yo.id).secciones.flatMap((id) => pestanas.filter((p) => p.id === id))
   const actual = seccion === 'fecha' ? 'fechas' : seccion ?? ''
 
   return (
@@ -195,7 +196,7 @@ export function App() {
       </header>
 
       <nav className="navegacion" aria-label="Secciones">
-        {pestanas.map((p) => (
+        {menu.map((p) => (
           <button key={p.ruta} aria-current={actual === p.ruta ? 'page' : undefined} onClick={() => ir(`/${p.ruta}`)}>
             {p.nombre}
             {p.marca && <i>{p.marca}</i>}

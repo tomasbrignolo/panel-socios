@@ -38,7 +38,7 @@ export interface Tarea {
   nocheId: string | null
   /** Clave del paso de plantilla que la generó, si viene de un checklist. */
   paso: string | null
-  origen: 'manual' | 'checklist' | 'oyente'
+  origen: 'manual' | 'checklist' | 'oyente' | 'rutina'
   creadaEl: string
   historial: Movimiento[]
 }
@@ -108,6 +108,8 @@ export interface PasoPlantilla {
   dias: number
   /** Formatos a los que aplica. Vacío = todos. */
   formatos: Formato[]
+  /** Falso cuando se quitó de la preparación. No se borra: las tareas viejas lo siguen nombrando. */
+  activo?: boolean
 }
 
 export interface Reunion {
@@ -247,6 +249,41 @@ export interface Consejo {
   creadoEl: string
 }
 
+/** Algo que un socio hace siempre. Genera una tarea por vez, con fecha. */
+export interface Rutina {
+  id: string
+  titulo: string
+  responsableId: string
+  frecuencia: 'semanal' | 'mensual'
+  /** Semanal: 0 domingo a 6 sábado. Mensual: día del mes, de 1 a 28. */
+  dia: number
+  activa: boolean
+  creadaEl: string
+}
+
+export const BLOQUES = {
+  aconseja: 'Yamandú aconseja',
+  escuchado: 'El asistente escuchó',
+  pedidos: 'Te pidieron esto',
+  semana: 'La semana de los cinco',
+  fechas: 'Próximas fechas',
+  mio: 'Lo tuyo',
+  plata: 'Pagos y cobros que vienen',
+} as const
+export type Bloque = keyof typeof BLOQUES
+
+export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Plata', ideas: 'Ideas' } as const
+export type SeccionPanel = keyof typeof SECCIONES
+
+/** Cómo ve el panel cada socio. Una lista vacía quiere decir "como viene de fábrica". */
+export interface Preferencia {
+  /** El id del socio. */
+  id: string
+  inicio: Bloque[]
+  secciones: SeccionPanel[]
+  escuchado: TipoPropuesta[]
+}
+
 export interface Datos {
   socios: Socio[]
   tareas: Tarea[]
@@ -259,6 +296,8 @@ export interface Datos {
   sugerencias: Sugerencia[]
   memoria: Recuerdo[]
   consejos: Consejo[]
+  rutinas: Rutina[]
+  preferencias: Preferencia[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias'

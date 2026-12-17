@@ -1,5 +1,5 @@
-import { CAMPOS_FECHA } from './types'
-import type { Area, Datos, Decision, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Sugerencia, Tarea } from './types'
+import { BLOQUES, CAMPOS_FECHA, SECCIONES, TIPOS_PROPUESTA } from './types'
+import type { Area, Bloque, Datos, Decision, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea } from './types'
 
 /** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
 export class ErrorRegla extends Error {}
@@ -263,7 +263,12 @@ export function faltantes(n: Noche, tareas: Tarea[], hoy: string): string[] {
 }
 
 function aplica(p: PasoPlantilla, n: Noche): boolean {
-  return p.formatos.length === 0 || (!!n.formato && p.formatos.includes(n.formato))
+  return p.activo !== false && (p.formatos.length === 0 || (!!n.formato && p.formatos.includes(n.formato)))
+}
+
+function plazoPaso(noche: string, dias: number, hoy: string): string {
+  const ideal = sumarDias(noche, dias)
+  return dias < 0 && ideal < hoy && noche >= hoy ? hoy : ideal
 }
 
 /**
@@ -275,10 +280,6 @@ export function generarChecklist(n: Noche, plantilla: PasoPlantilla[], existente
   const ya = new Set(tareasDeNoche(n, existentes).map((t) => t.paso))
   const hoy = ahora.slice(0, 10)
   // Si la fecha se carga con poca anticipación, un paso previo no nace vencido: vence hoy.
-  const plazo = (p: PasoPlantilla) => {
-    const ideal = sumarDias(n.dia, p.dias)
-    return p.dias < 0 && ideal < hoy && n.dia >= hoy ? hoy : ideal
-  }
   return plantilla
     .filter((p) => aplica(p, n) && !ya.has(p.clave))
     .map((p) => ({
@@ -287,7 +288,7 @@ export function generarChecklist(n: Noche, plantilla: PasoPlantilla[], existente
       responsableId: p.responsableId,
       creadorId: p.responsableId,
       area: p.area,
-      fechaCompromiso: plazo(p),
+      fechaCompromiso: plazoPaso(n.dia, p.dias, hoy),
       estado: 'en_curso' as const,
       hechaEl: null,
       nocheId: n.id,
@@ -627,8 +628,7 @@ function aplicarResponsablePaso(paso: PasoPlantilla, nuevo: Socio, datos: Datos,
  * esa persona lo acepte: nadie se saca algo de encima sin que el otro se entere.
  */
 export function cambiarResponsablePaso(clave: string, nuevoId: string, motivo: string, datos: Datos, yo: Socio, hoy: string, ahora: string): Cambios & { aplicado: boolean } {
-  const paso = datos.plantilla.find((x) => x.clave === clave)
-  if (!paso) throw new ErrorRegla('No existe ese paso en la preparación de las fechas.')
+  const paso = pasoActivo(clave, datos)
   const nuevo = datos.socios.find((s) => s.id === nuevoId)
   if (!nuevo) throw new ErrorRegla('No existe ese socio.')
   if (paso.responsableId === nuevo.id) throw new ErrorRegla(`"${paso.titulo}" ya está a cargo de ${nuevo.nombre}.`)
@@ -654,6 +654,188 @@ export function cambiarResponsablePaso(clave: string, nuevoId: string, motivo: s
   return { propuestas: [propuesta], aplicado: false }
 }
 const nuevoId_ = nuevoId
+
+function pasoActivo(clave: string, datos: Datos): PasoPlantilla {
+  const paso = datos.plantilla.find((x) => x.clave === clave && x.activo !== false)
+  if (!paso) throw new ErrorRegla('No existe ese paso en la preparación de las fechas.')
+  return paso
+}
+
+function validarDias(dias: number) {
+  if (!Number.isInteger(dias) || dias < -90 || dias > 30) throw new ErrorRegla('El plazo va de 90 días antes a 30 días después de la fecha.')
+}
+
+/** Un paso nuevo nace a cargo de quien lo pide; para pasárselo a otro, ese otro lo tiene que aceptar. */
+export function agregarPaso(p: { titulo: string; dias: number; formatos: Formato[] }, datos: Datos, yo: Socio, hoy: string, ahora: string) {
+  const titulo = p.titulo.trim()
+  if (!titulo) throw new ErrorRegla('El paso necesita un título.')
+  validarDias(p.dias)
+  if (datos.plantilla.some((x) => x.activo !== false && x.titulo.toLowerCase() === titulo.toLowerCase())) throw new ErrorRegla('Ya existe un paso con ese nombre.')
+  const clave = nuevoId('paso')
+  const paso = { id: clave, clave, titulo, responsableId: yo.id, area: yo.area, dias: p.dias, formatos: p.formatos, activo: true } as PasoPlantilla
+  const tareas = datos.noches
+    .filter((n) => n.dia >= hoy && n.formato && n.estado !== 'cancelada' && n.estado !== 'realizada')
+    .flatMap((n) => generarChecklist(n, [paso], datos.tareas, ahora))
+  return { paso, plantilla: [paso], tareas }
+}
+
+/** Renombrar, cambiar el plazo o quitar un paso: lo decide quien lo hace, o el administrador. */
+export function cambiarPaso(clave: string, c: { titulo?: string; dias?: number; quitar?: boolean }, datos: Datos, yo: Socio, hoy: string, ahora: string) {
+  const paso = pasoActivo(clave, datos)
+  if (paso.responsableId !== yo.id && !yo.esAdmin) {
+    const dueno = datos.socios.find((s) => s.id === paso.responsableId)?.nombre ?? 'otro socio'
+    throw new ErrorRegla(`Ese paso lo hace ${dueno}: lo cambia ${dueno} o el administrador.`)
+  }
+  const titulo = c.titulo === undefined ? paso.titulo : c.titulo.trim()
+  if (!titulo) throw new ErrorRegla('El paso necesita un título.')
+  const dias = c.dias ?? paso.dias
+  validarDias(dias)
+  const nuevo = { ...paso, id: clave, titulo, dias, ...(c.quitar && { activo: false }) } as PasoPlantilla
+  const que = c.quitar ? 'Se quitó este paso de la preparación' : c.dias !== undefined ? 'Cambió el plazo de este paso' : 'Cambió el nombre de este paso'
+  // Lo vencido no se toca: se resuelve en la reunión.
+  const tareas = datos.tareas.flatMap((t): Tarea[] => {
+    const n = t.paso === clave && estaAbierta(t) && !esVencida(t, hoy) ? datos.noches.find((x) => x.id === t.nocheId) : undefined
+    if (!n) return []
+    const historial = [...t.historial, { cuando: ahora, por: yo.id, que }]
+    if (c.quitar) return [{ ...t, estado: 'descartada', historial }]
+    const fecha = c.dias !== undefined && t.estado === 'en_curso' ? plazoPaso(n.dia, dias, hoy) : t.fechaCompromiso
+    // Un plazo nuevo nunca deja una tarea vencida de entrada.
+    return [{ ...t, titulo, fechaCompromiso: fecha && fecha < hoy ? hoy : fecha, historial }]
+  })
+  return { paso: nuevo, plantilla: [nuevo], tareas }
+}
+
+// ---------- cambios a una tarea desde la charla ----------
+
+function tareaMia(t: Tarea, quien: string, hoy: string) {
+  if (!estaAbierta(t)) throw new ErrorRegla('Esa tarea ya está cerrada.')
+  if (quien !== t.responsableId) throw new ErrorRegla('Esa tarea la cambia quien la tiene.')
+  if (esVencida(t, hoy)) throw new ErrorRegla('Está vencida: si ya se hizo se puede marcar como hecha; si no, se resuelve en la reunión semanal.')
+}
+
+export function renombrarTarea(t: Tarea, quien: string, titulo: string, hoy: string, ahora: string): Tarea {
+  tareaMia(t, quien, hoy)
+  if (!titulo.trim()) throw new ErrorRegla('La tarea necesita un título.')
+  return { ...t, titulo: titulo.trim(), historial: [...t.historial, { cuando: ahora, por: quien, que: `Le cambió el nombre. Antes: "${t.titulo}"` }] }
+}
+
+/** Pasa la tarea a otro socio. Vuelve a ser una propuesta: la fecha la pone quien la toma. */
+export function pasarTarea(t: Tarea, quien: string, nuevo: Socio | undefined, hoy: string, ahora: string): Tarea {
+  tareaMia(t, quien, hoy)
+  if (!nuevo || nuevo.id === t.responsableId) throw new ErrorRegla('Elegí a otro socio para pasarle la tarea.')
+  return {
+    ...t,
+    responsableId: nuevo.id,
+    creadorId: quien,
+    area: nuevo.area,
+    estado: 'propuesta',
+    fechaCompromiso: null,
+    historial: [...t.historial, { cuando: ahora, por: quien, que: `Se la pasó a ${nuevo.nombre}` }],
+  }
+}
+
+export function descartarTarea(t: Tarea, quien: string, hoy: string, ahora: string): Tarea {
+  tareaMia(t, quien, hoy)
+  return { ...t, estado: 'descartada', historial: [...t.historial, { cuando: ahora, por: quien, que: 'La descartó' }] }
+}
+
+// ---------- rutinas ----------
+
+/** Con cuántos días de anticipación aparece la tarea de una rutina. */
+const ANTICIPO_RUTINA = 7
+
+export function crearRutina(p: { titulo: string; frecuencia: Rutina['frecuencia']; dia: number }, yo: Socio, ahora: string): Rutina {
+  if (!p.titulo.trim()) throw new ErrorRegla('La rutina necesita un título.')
+  const [min, max] = p.frecuencia === 'semanal' ? [0, 6] : [1, 28]
+  if (!Number.isInteger(p.dia) || p.dia < min || p.dia > max)
+    throw new ErrorRegla(p.frecuencia === 'semanal' ? 'Falta qué día de la semana se hace.' : 'Para una rutina mensual elegí un día del 1 al 28.')
+  return { id: nuevoId('r'), titulo: p.titulo.trim(), responsableId: yo.id, frecuencia: p.frecuencia, dia: p.dia, activa: true, creadaEl: ahora }
+}
+
+const DIAS_LARGOS = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados']
+export function cadaCuanto(r: Rutina): string {
+  return r.frecuencia === 'semanal' ? `todos los ${DIAS_LARGOS[r.dia]}` : `el ${r.dia} de cada mes`
+}
+
+const deRutina = (r: Rutina, t: Tarea) => t.id.startsWith(`${r.id}_`)
+
+/**
+ * La próxima tarea de cada rutina. Hay una sola abierta por rutina: si la
+ * anterior no se hizo, no se apilan. El id sale de la rutina y el día, así dos
+ * socios que entran a la vez no la duplican.
+ */
+export function tareasDeRutinas(datos: Datos, hoy: string, ahora: string): Tarea[] {
+  return datos.rutinas.filter((r) => r.activa).flatMap((r): Tarea[] => {
+    const suyas = datos.tareas.filter((t) => deRutina(r, t))
+    if (suyas.some(estaAbierta)) return []
+    const hechas = new Set(suyas.map((t) => t.id))
+    for (let i = 0; i <= ANTICIPO_RUTINA; i++) {
+      const dia = sumarDias(hoy, i)
+      const id = `${r.id}_${dia}`
+      const toca = r.frecuencia === 'semanal' ? diaSemana(dia) === r.dia : Number(dia.slice(8)) === r.dia
+      if (!toca || hechas.has(id)) continue
+      return [{
+        id,
+        titulo: r.titulo,
+        responsableId: r.responsableId,
+        creadorId: r.responsableId,
+        area: datos.socios.find((s) => s.id === r.responsableId)?.area ?? 'general',
+        fechaCompromiso: dia,
+        estado: 'en_curso',
+        hechaEl: null,
+        nocheId: null,
+        paso: null,
+        origen: 'rutina',
+        creadaEl: ahora,
+        historial: [{ cuando: ahora, por: r.responsableId, que: `Rutina: ${cadaCuanto(r)}` }],
+      }]
+    }
+    return []
+  })
+}
+
+export function quitarRutina(id: string, datos: Datos, yo: Socio, hoy: string, ahora: string): { rutinas: Rutina[]; tareas: Tarea[] } {
+  const r = datos.rutinas.find((x) => x.id === id && x.activa)
+  if (!r) throw new ErrorRegla('No existe esa rutina.')
+  if (r.responsableId !== yo.id) throw new ErrorRegla('La rutina la quita quien la hace.')
+  const tareas = datos.tareas
+    .filter((t) => deRutina(r, t) && t.responsableId === yo.id && estaAbierta(t) && !esVencida(t, hoy))
+    .map((t) => ({ ...t, estado: 'descartada' as const, historial: [...t.historial, { cuando: ahora, por: yo.id, que: 'Quitó la rutina' }] }))
+  return { rutinas: [{ ...r, activa: false }], tareas }
+}
+
+// ---------- tablero de cada socio ----------
+
+export const INICIO_DE_FABRICA: Bloque[] = ['aconseja', 'escuchado', 'pedidos', 'semana', 'fechas', 'mio']
+export const SECCIONES_DE_FABRICA = Object.keys(SECCIONES) as SeccionPanel[]
+
+const validos = <T extends string>(lista: unknown, opciones: object): T[] =>
+  Array.isArray(lista) ? ([...new Set(lista)].filter((x) => typeof x === 'string' && Object.hasOwn(opciones, x)) as T[]) : []
+
+/**
+ * El tablero de un socio, listo para dibujar. Lo que le pidieron no se puede
+ * esconder, y Inicio y Tareas están siempre.
+ */
+export function tableroDe(datos: Datos, socioId: string): Omit<Preferencia, 'id'> & { propio: boolean } {
+  const p = datos.preferencias.find((x) => x.id === socioId)
+  const inicio = validos<Bloque>(p?.inicio, BLOQUES)
+  const secciones = validos<SeccionPanel>(p?.secciones, SECCIONES)
+  const escuchado = validos<keyof typeof TIPOS_PROPUESTA>(p?.escuchado, TIPOS_PROPUESTA)
+  if (secciones.length && !secciones.includes('inicio')) secciones.unshift('inicio')
+  if (secciones.length && !secciones.includes('tareas')) secciones.splice(secciones.indexOf('inicio') + 1, 0, 'tareas')
+  return {
+    inicio: !inicio.length ? INICIO_DE_FABRICA : inicio.includes('pedidos') ? inicio : ['pedidos', ...inicio],
+    secciones: secciones.length ? secciones : SECCIONES_DE_FABRICA,
+    escuchado,
+    propio: inicio.length + secciones.length + escuchado.length > 0,
+  }
+}
+
+/** Lo escuchado que le interesa a este socio. Un cambio de responsable se muestra siempre. */
+export function escuchadoPara(datos: Datos, socioId: string): Propuesta[] {
+  const { escuchado } = tableroDe(datos, socioId)
+  return propuestasPendientes(datos).filter((p) => !escuchado.length || p.tipo === 'responsable' || escuchado.includes(p.tipo))
+}
 
 // ---------- sugerencias para el panel ----------
 

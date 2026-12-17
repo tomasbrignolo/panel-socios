@@ -1,11 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
-import { generarNoches } from '../domain/reglas'
+import { generarNoches, tareasDeRutinas } from '../domain/reglas'
 import type { Datos, Socio, Tabla } from '../domain/types'
 import type { Fila, Repo } from './repo'
 
 const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones']
 /** Tablas de etapas posteriores: si todavía no se cargaron en la base, el panel funciona igual sin ellas. */
-const OPCIONALES: Tabla[] = ['propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos']
+const OPCIONALES: Tabla[] = ['propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias']
 
 const aSnake = (k: string) => k.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase())
 const aCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
@@ -47,18 +47,25 @@ export function repoNube(url: string, clave: string): Repo {
   return {
     modo: 'nube',
     async cargar(hoy) {
-      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos] = await Promise.all([
+      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos, rutinas, preferencias] = await Promise.all([
         leer<Socio & { email?: string }>('socios'),
         ...TABLAS.map((t) => leer<never>(t)),
         ...OPCIONALES.map((t) => leer<never>(t).catch(() => [])),
       ])
       const ORDEN = ['tomas', 'fabri', 'tincho', 'berni', 'agustin']
       socios.sort((x, y) => ORDEN.indexOf(x.id) - ORDEN.indexOf(y.id))
-      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos } as unknown as Datos
+      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos, rutinas, preferencias } as unknown as Datos
       const nuevas = generarNoches(hoy, 8, d.noches)
       if (nuevas.length) {
         await guardar('noches', nuevas as unknown as Fila[])
         d.noches = [...d.noches, ...nuevas]
+      }
+      const rutinarias = tareasDeRutinas(d, hoy, new Date().toISOString().slice(0, 19))
+      if (rutinarias.length) {
+        // Si otro socio ya la generó, queda la suya: puede estar hecha.
+        const filas = rutinarias.map((t) => convertir(t as unknown as Record<string, unknown>, aSnake))
+        const { error } = await sb.from('tareas').upsert(filas, { onConflict: 'id', ignoreDuplicates: true })
+        if (!error) d.tareas = [...d.tareas, ...rutinarias]
       }
       return d
     },

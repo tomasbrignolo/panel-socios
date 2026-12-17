@@ -131,7 +131,7 @@ export function Asistente() {
         for (const u of usos) {
           try {
             if (apertura && u.name !== 'recordar') throw new Error('En la apertura no se carga nada.')
-            const duda = PIDEN_CONFIRMAR[u.name]?.(u.input)
+            const duda = PIDEN_CONFIRMAR[u.name]?.(u.input, acciones.leerDatos())
             if (duda && !(await confirmar(duda))) {
               resultados.push({ type: 'tool_result', tool_use_id: u.id, content: 'Quien habla dijo que no. No se hizo.', is_error: true })
               continue
@@ -201,7 +201,7 @@ export function Asistente() {
               <div className="burbuja pregunta">
                 <p>{pregunta.texto}</p>
                 <div className="renglon">
-                  <button className="boton peligro" onClick={() => pregunta.responder(true)}>Sí, cancelarla</button>
+                  <button className="boton peligro" onClick={() => pregunta.responder(true)}>Sí, hacelo</button>
                   <button className="boton" onClick={() => pregunta.responder(false)}>No</button>
                 </div>
               </div>

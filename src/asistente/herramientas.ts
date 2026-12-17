@@ -1,5 +1,5 @@
 import * as R from '../domain/reglas'
-import { FORMATOS, INGRESOS, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Propuesta, type Recuerdo, type Socio, type Sugerencia, type Tarea } from '../domain/types'
+import { BLOQUES, FORMATOS, INGRESOS, SECCIONES, TIPOS_PROPUESTA, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Preferencia, type Propuesta, type Recuerdo, type Rutina, type Socio, type Sugerencia, type Tarea } from '../domain/types'
 
 export interface Entorno {
   datos: Datos
@@ -9,17 +9,22 @@ export interface Entorno {
 }
 
 export interface Resultado {
-  cambios: { plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[] }
+  cambios: { plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[]; rutinas?: Rutina[]; preferencias?: Preferencia[] }
   /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
   texto: string
 }
 
 /** Acciones que piden un sí de quien habla antes de ejecutarse. */
-export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>) => string> = {
+export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>, d: Datos) => string | null> = {
   cancelar_fecha: (e) => `¿Cancelar la fecha del ${R.fechaCorta(String(e.dia))}? Sus pasos pendientes se descartan.`,
+  cambiar_tarea: (e, d) => (e.accion === 'descartar' ? `¿Descartar la tarea "${d.tareas.find((t) => t.id === e.tarea_id)?.titulo ?? ''}"?` : null),
+  cambiar_paso: (e, d) =>
+    e.accion === 'quitar' ? `¿Quitar "${d.plantilla.find((p) => p.clave === e.paso_clave)?.titulo ?? ''}" de la preparación de todas las fechas? Sus tareas pendientes se descartan; las vencidas quedan para la reunión.` : null,
 }
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado']
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const cadena = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
 function dia(v: unknown, que: string): string {
@@ -127,6 +132,54 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
           ? `Listo: "${paso.titulo}" ahora está a cargo de ${nuevo.nombre} en todas las fechas.${pasadas}`
           : `Quedó pendiente: "${paso.titulo}" pasa a ${nuevo.nombre} cuando ${nuevo.nombre} lo acepte. Lo va a ver al entrar al panel. Hasta entonces sigue como estaba.`,
       }
+    }
+    case 'cambiar_tarea': {
+      const t = tarea(e.tarea_id)
+      const valor = cadena(e.valor)
+      if (e.accion === 'renombrar') return { cambios: { tareas: [R.renombrarTarea(t, yo.id, valor, hoy, ahora)] }, texto: `"${t.titulo}" ahora se llama "${valor}".` }
+      if (e.accion === 'pasar') {
+        const nuevo = socio(valor)
+        return { cambios: { tareas: [R.pasarTarea(t, yo.id, nuevo, hoy, ahora)] }, texto: `"${t.titulo}" pasó a ${nuevo?.nombre}, sin fecha. La fecha la pone ${nuevo?.nombre}.` }
+      }
+      if (e.accion === 'descartar') return { cambios: { tareas: [R.descartarTarea(t, yo.id, hoy, ahora)] }, texto: `Descartada: "${t.titulo}".` }
+      throw new R.ErrorRegla('No entendí qué cambiarle a la tarea.')
+    }
+    case 'agregar_paso': {
+      const formatos = (Array.isArray(e.formatos) ? e.formatos : []) as Formato[]
+      if (formatos.some((f) => !Object.hasOwn(FORMATOS, f))) throw new R.ErrorRegla(`Formato desconocido. Opciones: ${Object.keys(FORMATOS).join(', ')}.`)
+      const { paso, ...cambios } = R.agregarPaso({ titulo: cadena(e.titulo), dias: Number(e.dias), formatos }, datos, yo, hoy, ahora)
+      return { cambios, texto: `Paso nuevo en la preparación de las fechas, a cargo de ${yo.nombre}: "${paso.titulo}" (id ${paso.clave}). Se sumó a ${cambios.tareas.length} fechas ya cargadas.` }
+    }
+    case 'cambiar_paso': {
+      const valor = cadena(e.valor)
+      const cambio = e.accion === 'renombrar' ? { titulo: valor } : e.accion === 'plazo' ? { dias: valor ? Number(valor) : NaN } : e.accion === 'quitar' ? { quitar: true } : null
+      if (!cambio) throw new R.ErrorRegla('No entendí qué cambiarle al paso.')
+      const { paso, ...cambios } = R.cambiarPaso(cadena(e.paso_clave), cambio, datos, yo, hoy, ahora)
+      const que = e.accion === 'quitar' ? 'ya no está en la preparación de las fechas' : e.accion === 'plazo' ? `ahora va ${paso.dias < 0 ? `${-paso.dias} días antes` : paso.dias === 0 ? 'el mismo día' : `${paso.dias} días después`}` : 'quedó con ese nombre'
+      return { cambios, texto: `"${paso.titulo}" ${que}. Tareas actualizadas: ${cambios.tareas.length}.` }
+    }
+    case 'crear_rutina': {
+      const frecuencia = e.frecuencia === 'mensual' ? 'mensual' : 'semanal'
+      const cuando = sinTildes(cadena(e.dia))
+      const r = R.crearRutina({ titulo: cadena(e.titulo), frecuencia, dia: frecuencia === 'semanal' ? DIAS_SEMANA.indexOf(cuando) : Number(cuando) }, yo, ahora)
+      const tareas = R.tareasDeRutinas({ ...datos, rutinas: [r] }, hoy, ahora)
+      return { cambios: { rutinas: [r], tareas }, texto: `Rutina creada: "${r.titulo}", ${R.cadaCuanto(r)} (id ${r.id}). La tarea aparece sola en Tareas una semana antes.` }
+    }
+    case 'quitar_rutina': {
+      const cambios = R.quitarRutina(cadena(e.rutina_id), datos, yo, hoy, ahora)
+      return { cambios, texto: `Rutina quitada: "${cambios.rutinas[0].titulo}".` }
+    }
+    case 'configurar_tablero': {
+      const lista = (v: unknown, opciones: object, que: string) => {
+        const l = Array.isArray(v) ? v : []
+        const mal = l.find((x) => typeof x !== 'string' || !Object.hasOwn(opciones, x))
+        if (mal !== undefined) throw new R.ErrorRegla(`No existe "${mal}" en ${que}. Opciones: ${Object.keys(opciones).join(', ')}.`)
+        return l
+      }
+      const p = { id: yo.id, inicio: lista(e.inicio, BLOQUES, 'Inicio'), secciones: lista(e.secciones, SECCIONES, 'el menú'), escuchado: lista(e.escuchado, TIPOS_PROPUESTA, 'lo escuchado') } as Preferencia
+      const t = R.tableroDe({ ...datos, preferencias: [p] }, yo.id)
+      const ve = t.escuchado.length ? t.escuchado.map((x) => TIPOS_PROPUESTA[x]).join(', ') : 'todo'
+      return { cambios: { preferencias: [p] }, texto: `Tablero de ${yo.nombre} guardado. Inicio: ${t.inicio.map((b) => BLOQUES[b]).join(', ')}. Menú: ${t.secciones.map((x) => SECCIONES[x]).join(', ')}. De lo escuchado ve: ${ve}.` }
     }
     case 'cargar_movimiento': {
       const estado = e.estado === 'pendiente' ? 'pendiente' : 'hecho'
