@@ -223,6 +223,12 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .asistente form { display: flex; gap: 8px; align-items: flex-end; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--linea); }
 .asistente textarea { min-height: 46px; max-height: 140px; resize: none; border-radius: 23px; padding: 11px 16px; field-sizing: content; }
 .asistente form .boton { border-radius: 23px; }
+.asistente form { flex-wrap: wrap; }
+.asistente form textarea { flex: 1; width: auto; min-width: 0; }
+.dictar { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: var(--texto); background: var(--panel-2); border: 1px solid var(--linea); }
+.dictar[aria-pressed='true'] { background: var(--rojo); border-color: var(--rojo); color: var(--negro); }
+.escuchando textarea { border-color: var(--rojo); }
+.dictado-falla { flex: 1 0 100%; font-size: 0.875rem; color: var(--tenue); }
 @keyframes entrar { from { transform: translateX(24px); opacity: 0; } }
 @keyframes latir { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
 

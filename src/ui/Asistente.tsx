@@ -3,6 +3,7 @@ import { PIDEN_CONFIRMAR } from '../asistente/herramientas'
 import { estadoDelPanel } from '../asistente/estado'
 import { pedir, type Bloque, type Mensaje } from '../asistente/cliente'
 import { useDatos } from '../data/useDatos'
+import { useDictado } from './useDictado'
 
 interface Burbuja {
   de: 'yo' | 'asistente' | 'hecho' | 'error'
@@ -46,6 +47,7 @@ export function Asistente() {
   const historial = useRef<Mensaje[]>([])
   const fondo = useRef<HTMLDivElement>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
+  const dictado = useDictado(setTexto)
 
   useEffect(() => {
     acciones.asistente().then((d) => setDisponible(!!d))
@@ -81,7 +83,7 @@ export function Asistente() {
   }, [burbujas, pensando, pregunta])
 
   useEffect(() => {
-    if (!abierto) return
+    if (!abierto) return dictado.cancelar()
     campo.current?.focus()
     const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setAbierto(false)
     window.addEventListener('keydown', tecla)
@@ -109,6 +111,7 @@ export function Asistente() {
     const limpio = mensaje.trim()
     if (!limpio || pensando) return
     if (!apertura) {
+      dictado.cancelar()
       setTexto('')
       decir({ de: 'yo', texto: limpio })
     }
@@ -209,18 +212,23 @@ export function Asistente() {
             {pensando && !pregunta && <p className="burbuja de-asistente pensando" aria-label="Escribiendo"><i /><i /><i /></p>}
           </div>
           <form
+            className={dictado.escuchando ? 'escuchando' : undefined}
             onSubmit={(e) => {
               e.preventDefault()
               enviar(texto)
             }}
           >
+            {dictado.falla && <p className="dictado-falla" role="alert">{dictado.falla}</p>}
             <textarea
               ref={campo}
               rows={1}
-              placeholder="Escribile a Yamandú"
+              placeholder={dictado.escuchando ? 'Te escucho…' : 'Escribile o hablale'}
               aria-label="Mensaje para Yamandú"
               value={texto}
-              onChange={(e) => setTexto(e.target.value)}
+              onChange={(e) => {
+                dictado.cancelar()
+                setTexto(e.target.value)
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault()
@@ -228,6 +236,21 @@ export function Asistente() {
                 }
               }}
             />
+            <button
+              type="button"
+              className="dictar"
+              aria-pressed={dictado.escuchando}
+              aria-label={dictado.escuchando ? 'Dejar de escuchar' : 'Hablarle a Yamandú'}
+              onClick={() => (dictado.escuchando ? dictado.terminar() : dictado.empezar(texto))}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                {dictado.escuchando ? (
+                  <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+                ) : (
+                  <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                )}
+              </svg>
+            </button>
             <button className="boton primario" disabled={pensando || !texto.trim()}>Enviar</button>
           </form>
         </aside>
