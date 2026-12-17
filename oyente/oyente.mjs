@@ -39,6 +39,9 @@ const EXPORTAR = args.includes('--exportar') ? args[args.indexOf('--exportar') +
 // --repaso (con --desde): vuelve a leer desde ese día buscando solo movimientos de plata. No mueve el marcador.
 const REPASO = args.includes('--repaso')
 
+// --publicado: solo compara la web e Instagram con el panel y muestra qué propondría, sin cargar nada.
+const MOSTRAR = args.includes('--publicado')
+
 const log = (...x) => console.log(new Date().toLocaleString('sv-SE', { timeZone: 'America/Argentina/Cordoba' }), ...x)
 
 // ---------- quién es quién ----------
@@ -160,7 +163,7 @@ function bloquesDeAdjuntos(tramo) {
 
 export function secreto(cuenta) {
   try {
-    return execFileSync('security', ['find-generic-password', '-s', 'yamandu-oyente', '-a', cuenta, '-w']).toString().trim()
+    return execFileSync('security', ['find-generic-password', '-s', 'yamandu-oyente', '-a', cuenta, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
   } catch {
     throw new Error(`Falta "${cuenta}" en el llavero. Ver oyente/README.md.`)
   }
@@ -360,7 +363,7 @@ async function correr() {
   let panel = null
   const volcado = []
 
-  for (const grupo of GRUPOS) {
+  for (const grupo of MOSTRAR ? [] : GRUPOS) {
     const marca = EXPORTAR || REPASO ? 0 : marcas[grupo] ?? 0
     // Primera corrida de un grupo: no se procesa todo el historial, solo desde el día indicado (por defecto, ayer).
     const desdeDia = marca ? null : desdeArg ?? ayer
@@ -403,6 +406,22 @@ async function correr() {
     log(`   ${filas.length} propuestas cargadas, ${apuntes ? novedades.length : 0} novedades para Yamandú. Uso: ${uso.input_tokens} de entrada, ${uso.output_tokens} de salida.`)
     if (mensajes.length === MAX_MENSAJES) log('   Quedan más mensajes: se procesan en la próxima corrida.')
   }
+
+  // Lo ya publicado en la web y en Instagram, para no dejar abiertas tareas que están hechas.
+  if (!REPASO && !EXPORTAR) {
+    try {
+      const { relevarPublicado } = await import('./publicado.mjs')
+      let tokenInstagram = null
+      try { tokenInstagram = secreto('instagram') } catch { /* sin clave: usa la última copia, si hay */ }
+      await relevarPublicado({
+        conectar: async () => (sb ??= await conectarPanel()),
+        hoy, carpeta: CARPETA, tokenInstagram, claveClaude: () => secreto('anthropic'), modelo: MODELO, seco: SECO, mostrar: MOSTRAR, log,
+      })
+    } catch (e) {
+      log(`Publicado: no se pudo relevar (${e.message}).`)
+    }
+  }
+  if (MOSTRAR) return
 
   // Los recordatorios al celular salen en cada pasada normal, haya o no mensajes nuevos.
   if (!SECO && !REPASO && !EXPORTAR) {

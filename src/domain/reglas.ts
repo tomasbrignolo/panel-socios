@@ -545,8 +545,8 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
     const tarea = datos.tareas.find((t) => t.id === d.tareaId)
     if (!tarea) throw new ErrorRegla('No encontramos la tarea a la que se refiere. Marcala a mano y descartá esta propuesta.')
     if (tarea.estado === 'hecha') return { propuestas: [cerrada] }
-    if (esVencida(tarea, hoy)) throw new ErrorRegla('Esa tarea está vencida: se resuelve en la reunión semanal.')
     // Solo quien tiene la tarea puede darla por hecha, aunque lo proponga el asistente.
+    // Vale también si está vencida: a la reunión van las que no se hicieron.
     return { propuestas: [cerrada], tareas: [marcarHecha(tarea, yo.id, ahora)] }
   }
 

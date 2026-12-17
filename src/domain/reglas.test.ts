@@ -333,10 +333,13 @@ describe('propuestas del asistente', () => {
     expect(() => confirmarPropuesta(p, datos({ tareas: [t] }), fabri, HOY, AHORA)).toThrow(/Solo quien tiene/)
     expect(confirmarPropuesta(p, datos({ tareas: [t] }), tomas, HOY, AHORA).tareas![0].estado).toBe('hecha')
   })
-  it('una tarea vencida no se cierra por una propuesta: va a la reunión', () => {
+  it('una tarea vencida que ya se hizo la cierra su responsable al confirmar, y nadie más', () => {
     const t = propia('2026-11-18')
     const p: Propuesta = { ...base, tipo: 'tarea_cumplida', datos: { tareaId: t.id } }
-    expect(() => confirmarPropuesta(p, datos({ tareas: [t] }), tomas, HOY, AHORA)).toThrow(/reunión/)
+    expect(() => confirmarPropuesta(p, datos({ tareas: [t] }), fabri, HOY, AHORA)).toThrow(/Solo quien tiene/)
+    const c = confirmarPropuesta(p, datos({ tareas: [t] }), tomas, HOY, AHORA)
+    expect(c.tareas![0]).toMatchObject({ id: t.id, estado: 'hecha' })
+    expect(c.propuestas[0].estado).toBe('confirmada')
   })
   it('un dato de fecha se aplica a la ficha, y crea la noche si no existía', () => {
     const p: Propuesta = { ...base, tipo: 'dato_fecha', datos: { nocheDia: '2026-12-10', campo: 'horarios', valor: '21 a 1' } }

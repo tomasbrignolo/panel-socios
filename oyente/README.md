@@ -42,6 +42,22 @@ Guarda por dónde va en `~/Library/Application Support/yamandu-oyente/estado.jso
 
 Para que corra solo cada dos horas, ver `com.yamandu.oyente.plist` (no se instala solo).
 
+## Web e Instagram
+
+En cada corrida, después de los grupos, `publicado.mjs` lee la portada de yamanduaudioclub.com y las publicaciones de @yamandu.audioclub de los últimos 30 días, y las compara con las tareas abiertas. Deja propuestas de "tarea cumplida" y de datos de fechas, que un socio confirma. Lo que ya se confirmó o descartó no se vuelve a proponer, y si nada cambió en el día no se llama a Claude.
+
+```bash
+node oyente/oyente.mjs --publicado    # muestra qué propondría, sin cargar nada (usa Claude)
+```
+
+Instagram se lee con la API oficial de Meta. Hace falta una clave de acceso con permiso de lectura de la cuenta (`instagram_basic`, `pages_show_list`, `pages_read_engagement`), guardada en el llavero:
+
+```bash
+security add-generic-password -s yamandu-oyente -a instagram -w
+```
+
+Sin esa clave usa la copia `instagram.json` de la carpeta del oyente, si tiene menos de 3 días. Si no hay ninguna de las dos, sigue solo con la web y lo avisa en el registro.
+
 ## Límites
 
 - Lee un solo grupo, el que se llame como indica `GRUPO` en `oyente.mjs`.
