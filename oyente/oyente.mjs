@@ -458,6 +458,16 @@ async function correr() {
   }
   if (MOSTRAR) return
 
+  // Cuánta gente hay anotada en cada noche, para verlo en el panel.
+  if (!REPASO && !EXPORTAR) {
+    try {
+      const { relevarListas } = await import('./listas.mjs')
+      await relevarListas({ conectar: async () => (sb ??= await conectarPanel()), clave: secreto('listas'), seco: SECO, log })
+    } catch (e) {
+      log(`Listas: no se pudieron leer (${e.message}).`)
+    }
+  }
+
   // Los recordatorios al celular salen en cada pasada normal, haya o no mensajes nuevos.
   if (!SECO && !REPASO && !EXPORTAR) {
     try {

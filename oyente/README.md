@@ -58,6 +58,10 @@ security add-generic-password -s yamandu-oyente -a instagram -w
 
 Sin esa clave usa la copia `instagram.json` de la carpeta del oyente, si tiene menos de 3 días. Si no hay ninguna de las dos, sigue solo con la web y lo avisa en el registro.
 
+## Anotados en las listas
+
+En cada corrida trae de la app de listas cuántos se anotaron y cuántos ingresaron por evento, y lo guarda en la tabla `listas` del panel (`supabase/listas.sql`). La función `resumen_para_panel` de esa base devuelve solo cantidades y pide una clave, que está en el llavero (cuenta `listas`). En la base está solo su huella: si se cambia una, hay que cambiar la otra.
+
 ## Límites
 
 - Lee solo los grupos de la lista `GRUPOS` de `oyente.mjs`. De "PAGOS / ADM ALMAS" se pide proponer solo lo que involucra a Yamandú.

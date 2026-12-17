@@ -51,7 +51,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     lineas.push(`- ${s.nombre}: ${t.propio ? `Inicio: ${t.inicio.join(', ')} · menú: ${t.secciones.join(', ')} · de lo escuchado ve: ${t.escuchado.join(', ') || 'todo'}` : `de fábrica (Inicio: ${t.inicio.join(', ')} · menú: ${t.secciones.join(', ')} · de lo escuchado ve todo)`}`)
   }
 
-  lineas.push('', 'FECHAS (noches)')
+  lineas.push('', 'FECHAS (noches). "En lista" son los anotados de la app de listas, que se lee tres veces por día; "ingresaron", los que se marcaron en la puerta')
   const noches = d.noches.filter((n) => n.dia >= desde && n.dia <= R.sumarDias(hoy, 60)).sort((a, b) => (a.dia < b.dia ? -1 : 1))
   for (const n of noches) {
     if (!R.tieneProgramar(n) && n.estado !== 'cancelada') {
@@ -68,6 +68,8 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
       n.precios && `precios ${n.precios}`,
       n.notas && `notas: ${n.notas.replace(/\n/g, ' / ')}`,
     ].filter(Boolean)
+    const lista = R.textoLista(d, n.dia, hoy)
+    if (lista) datos.push(lista)
     const falta = n.dia >= hoy && n.estado !== 'cancelada' ? R.faltantes(n, d.tareas, hoy) : []
     lineas.push(`- ${n.dia}: ${datos.join(' · ')}${falta.length ? ` · FALTA: ${falta.join('; ')}` : ''}`)
   }

@@ -284,6 +284,16 @@ export interface Preferencia {
   escuchado: TipoPropuesta[]
 }
 
+/** Cuánta gente se anotó en un evento de la app de listas. Solo cantidades. */
+export interface ListaEvento {
+  id: string
+  dia: string
+  nombre: string
+  anotados: number
+  ingresaron: number
+  leidoEl: string
+}
+
 export interface Datos {
   socios: Socio[]
   tareas: Tarea[]
@@ -298,6 +308,7 @@ export interface Datos {
   consejos: Consejo[]
   rutinas: Rutina[]
   preferencias: Preferencia[]
+  listas: ListaEvento[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas'

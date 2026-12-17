@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDatos } from '../data/useDatos'
-import { datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche } from '../domain/reglas'
+import { datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche, textoLista } from '../domain/reglas'
 import { ESTADOS_NOCHE, FORMATOS, INGRESOS, type EstadoNoche, type Formato, type Ingreso, type Noche } from '../domain/types'
 import { FilaTarea, NuevaTarea, Seccion, Vacio, ir } from './comunes'
 
@@ -41,6 +41,7 @@ export function FichaNoche({ id }: { id: string }) {
   }
   const pasos = guardada ? tareasDeNoche(guardada, datos.tareas).sort(porFecha) : []
   const falta = datosFaltantes(n)
+  const lista = textoLista(datos, n.dia, hoy)
   const sit = situacionNoche(n, datos.tareas, hoy)
   const pasada = n.dia < hoy || n.estado === 'realizada'
   const line = n.line.length ? n.line : [{ nombre: '', instagram: '' }]
@@ -58,6 +59,7 @@ export function FichaNoche({ id }: { id: string }) {
           {sit === 'realizada' && 'Esta noche ya pasó. Cargá los números abajo.'}
           {sit === 'cancelada' && 'Fecha cancelada.'}
         </p>
+        {lista && <p className="nota">{lista}.</p>}
       </header>
 
       <Seccion titulo="La noche">

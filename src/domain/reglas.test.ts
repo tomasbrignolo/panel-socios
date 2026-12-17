@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ejecutarHerramienta } from '../asistente/herramientas'
 import {
   ErrorRegla,
+  textoLista,
   crearSugerencia,
   responderSugerencia,
   abrirReunion,
@@ -69,7 +70,7 @@ function nocheCompleta(dia = '2026-12-12'): Noche {
 }
 
 function datos(parcial: Partial<Datos> = {}): Datos {
-  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], ...parcial }
+  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], ...parcial }
 }
 
 describe('fechas', () => {
@@ -462,7 +463,7 @@ describe('quién se ocupa de cada paso', () => {
   ]
   const paso: PasoPlantilla = { clave: 'cobertura', titulo: 'Cobertura de foto y video contratada', responsableId: 'tomas', area: 'comunicacion', dias: -5, formatos: [] }
   const tarea = (x: Partial<Tarea>): Tarea => ({ id: 't1', titulo: 'Cobertura', responsableId: 'tomas', creadorId: 'tomas', area: 'comunicacion', fechaCompromiso: '2026-12-20', estado: 'en_curso', hechaEl: null, nocheId: null, paso: 'cobertura', origen: 'checklist', creadaEl: '2026-12-01T10:00:00', historial: [], ...x })
-  const base = (tareas: Tarea[]): Datos => ({ socios, tareas, noches: [], plantilla: [paso], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [] })
+  const base = (tareas: Tarea[]): Datos => ({ socios, tareas, noches: [], plantilla: [paso], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [] })
   const ahora = '2026-12-04T12:00:00'
 
   it('pasárselo a otro queda pendiente hasta que lo acepte', () => {
@@ -493,8 +494,20 @@ describe('quién se ocupa de cada paso', () => {
 describe('el agente carga plata', () => {
   it('carga un pendiente con vencimiento', () => {
     const yo: Socio = { id: 'tincho', nombre: 'Tincho', area: 'finanzas', esAdmin: false }
-    const datos = { socios: [yo], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [] } as Datos
+    const datos = { socios: [yo], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [] } as Datos
     const r = ejecutarHerramienta('cargar_movimiento', { tipo: 'egreso', estado: 'pendiente', a_quien: 'Visconti', monto: 1500000, fecha: '2026-12-10', medio: '', nota: 'Cuota' }, { datos, yo, hoy: '2026-12-04', ahora: '2026-12-04T12:00:00' })
     expect(r.cambios.pagos![0]).toMatchObject({ aQuien: 'Visconti', monto: 1500000, estado: 'pendiente', vence: '2026-12-10', tipo: 'egreso' })
+  })
+})
+
+describe('anotados en las listas', () => {
+  const l = (dia: string, anotados: number, ingresaron: number) => ({ id: `${dia}${anotados}`, dia, nombre: '', anotados, ingresaron, leidoEl: '' })
+  const d = { listas: [l('2026-12-18', 167, 0), l('2026-12-11', 300, 81), l('2026-12-04', 87, 27), l('2026-12-04', 44, 0), l('2026-11-28', 41, 0)] } as unknown as Datos
+  it('suma los eventos del día y no confunde "sin marcar" con "no fue nadie"', () => {
+    expect(textoLista(d, '2026-12-18', '2026-12-17')).toBe('167 en lista')
+    expect(textoLista(d, '2026-12-11', '2026-12-17')).toBe('300 en lista, 81 ingresaron')
+    expect(textoLista(d, '2026-12-04', '2026-12-17')).toBe('131 en lista, 27 ingresaron')
+    expect(textoLista(d, '2026-11-28', '2026-12-17')).toBe('41 en lista, ingresos sin marcar')
+    expect(textoLista(d, '2026-12-19', '2026-12-17')).toBe('')
   })
 })

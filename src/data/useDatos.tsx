@@ -62,7 +62,7 @@ interface Contexto {
 const MAX_COMPROBANTE = 10 * 1024 * 1024
 
 const Ctx = createContext<Contexto | null>(null)
-const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [] }
+const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [] }
 
 function mezclar<T extends { id: string }>(lista: T[], filas: T[]): T[] {
   const porId = new Map(filas.map((f) => [f.id, f]))

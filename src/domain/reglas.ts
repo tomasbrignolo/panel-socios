@@ -1003,3 +1003,14 @@ export function textoParaTablero(pagos: Pago[], hoy: string): string {
   }
   return l.join('\n')
 }
+
+/** Anotados de una noche, como texto. Si hubo más de un evento ese día, se suman. Vacío si no tuvo lista. */
+export function textoLista(datos: Datos, dia: string, hoy: string): string {
+  const del = datos.listas.filter((l) => l.dia === dia)
+  const anotados = del.reduce((n, l) => n + l.anotados, 0)
+  if (!anotados) return ''
+  const ingresaron = del.reduce((n, l) => n + l.ingresaron, 0)
+  if (ingresaron) return `${anotados} en lista, ${ingresaron} ingresaron`
+  // Un cero en una noche que ya pasó es que en la puerta no se marcó, no que no fue nadie.
+  return `${anotados} en lista${dia < hoy ? ', ingresos sin marcar' : ''}`
+}

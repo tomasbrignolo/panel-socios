@@ -20,6 +20,7 @@ import {
   sumarDias,
   tableroDe,
   type SituacionNoche,
+  textoLista,
 } from '../domain/reglas'
 import { AREAS, FORMATOS, type Bloque, type Noche } from '../domain/types'
 import { FilaPropuesta, FilaTarea, Inicial, NuevaTarea, Seccion, Vacio, ir } from './comunes'
@@ -36,6 +37,7 @@ export function FilaNoche({ n }: { n: Noche }) {
   const { datos, hoy } = useDatos()
   const sit = situacionNoche(n, datos.tareas, hoy)
   const falta = sit === 'faltan' ? faltantes(n, datos.tareas, hoy) : []
+  const lista = textoLista(datos, n.dia, hoy)
   const dias = Math.round((Date.parse(n.dia) - Date.parse(hoy)) / 86400000)
   return (
     <li>
@@ -50,6 +52,7 @@ export function FilaNoche({ n }: { n: Noche }) {
           <small>
             {n.formato ? FORMATOS[n.formato] : 'Formato a definir'}
             {falta.length > 0 && ` · falta ${falta.join(', ')}`}
+            {lista && ` · ${lista}`}
           </small>
         </span>
         <span className="flecha" aria-hidden>›</span>
