@@ -402,9 +402,9 @@ describe('acciones del asistente', () => {
     const t = crearTarea({ titulo: 'x', responsableId: 'tomas', creadorId: 'tomas', area: 'comunicacion', fechaCompromiso: '2099-01-01' }, AHORA)
     expect(() => ejecutarHerramienta('marcar_tarea_hecha', { tarea_id: t.id }, entorno({ tareas: [t] }))).toThrow(/Solo quien tiene/)
   })
-  it('no toca una tarea vencida fuera de la reunión', () => {
+  it('una vencida que ya se hizo se puede cerrar por chat, pero no cambiarle la fecha', () => {
     const t = { ...crearTarea({ titulo: 'x', responsableId: 'fabri', creadorId: 'fabri', area: 'operacion', fechaCompromiso: '2020-01-01' }, AHORA) }
-    expect(() => ejecutarHerramienta('marcar_tarea_hecha', { tarea_id: t.id }, entorno({ tareas: [t] }))).toThrow(/reunión/)
+    expect(ejecutarHerramienta('marcar_tarea_hecha', { tarea_id: t.id }, entorno({ tareas: [t] })).cambios.tareas![0].estado).toBe('hecha')
     expect(() => ejecutarHerramienta('poner_fecha_tarea', { tarea_id: t.id, fecha: '2099-01-01' }, entorno({ tareas: [t] }))).toThrow(ErrorRegla)
   })
   it('rechaza formatos y acciones que no existen', () => {

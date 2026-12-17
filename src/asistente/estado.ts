@@ -1,6 +1,17 @@
 import * as R from '../domain/reglas'
 import { ESTADOS_SUGERENCIA, FORMATOS, INGRESOS, type Datos } from '../domain/types'
 
+/** El servidor rechaza un estado de más de 60.000 letras: se deja margen. */
+export const TOPE_ESTADO = 55_000
+const TOPE_MEMORIA = 18_000
+const TOPE_ESCUCHADO = 25_000
+
+/** Las primeras líneas que entran en el espacio dado. */
+function queEntran(lineas: string[], espacio: number): string[] {
+  let usado = 0
+  return lineas.filter((l) => (usado += l.length + 1) <= espacio)
+}
+
 /** Foto compacta del panel para que el asistente pueda responder y ubicar ids. */
 export function estadoDelPanel(d: Datos, hoy: string): string {
   const nombre = (id: string | null) => d.socios.find((s) => s.id === id)?.nombre ?? id ?? '—'
@@ -9,7 +20,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   const lineas: string[] = []
 
   const abiertas = d.tareas.filter(R.estaAbierta).sort(R.porFecha)
-  lineas.push('TAREAS ABIERTAS')
+  lineas.push('TAREAS ABIERTAS (una vencida que ya se hizo la puede marcar como hecha su responsable, sin esperar a la reunión; cambiarle la fecha, pasarla o descartarla sí es en reunión)')
   for (const t of abiertas) {
     const fecha = t.estado === 'propuesta' ? 'sin fecha (propuesta)' : R.esVencida(t, hoy) ? `VENCIDA el ${t.fechaCompromiso}` : `para ${t.fechaCompromiso}`
     const n = noche(t.nocheId)
@@ -59,11 +70,10 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     for (const x of decisiones) lineas.push(`- ${x.dia} (${x.tipo}): ${x.texto}${x.responsableId ? ` · a cargo de ${nombre(x.responsableId)}` : ''}`)
   }
 
-  const pendientes = R.propuestasPendientes(d)
-  if (pendientes.length) {
-    lineas.push('', 'ESCUCHADO EN WHATSAPP, PENDIENTE DE CONFIRMAR')
-    for (const p of pendientes) lineas.push(`- [${p.id}] ${p.tipo}: ${p.resumen} · lo dijo ${nombre(p.dijo)} el ${p.dichoEl.slice(0, 10)}${p.duda ? ` · duda: ${p.duda}` : ''}`)
-  }
+  // Puede haber cientos: van primero las que cierran tareas o cambian responsables, después las más nuevas.
+  const urgente = (tipo: string) => (tipo === 'responsable' ? 0 : tipo === 'tarea_cumplida' ? 1 : 2)
+  const pendientes = [...R.propuestasPendientes(d)].sort((a, b) => urgente(a.tipo) - urgente(b.tipo) || (a.dichoEl < b.dichoEl ? 1 : -1))
+  const escuchado = pendientes.map((p) => `- [${p.id}] ${p.tipo}: ${p.resumen} · lo dijo ${nombre(p.dijo)} el ${p.dichoEl.slice(0, 10)}${p.duda ? ` · duda: ${p.duda}` : ''}`)
 
   if (d.pagos.length) {
     const pend = d.pagos.filter((g) => g.estado === 'pendiente').sort((x, y) => ((x.vence ?? '') < (y.vence ?? '') ? -1 : 1))
@@ -92,10 +102,16 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     for (const c of [...d.consejos].sort((a, b) => (a.dia < b.dia ? -1 : 1)).slice(-4)) lineas.push(`- ${c.dia}: ${c.texto.replace(/\n+/g, ' / ')}`)
   }
   if (d.memoria.length) {
-    lineas.push('', 'MEMORIA COMPARTIDA (lo que los socios te fueron contando)')
-    for (const m of [...d.memoria].sort((a, b) => (a.creadaEl < b.creadaEl ? -1 : 1)).slice(-150)) {
-      lineas.push(`- ${m.creadaEl.slice(0, 10)} · ${nombre(m.socioId)}: ${m.texto}`)
-    }
+    const nuevas = [...d.memoria].sort((a, b) => (a.creadaEl < b.creadaEl ? 1 : -1)).slice(0, 150)
+    const recuerdos = queEntran(nuevas.map((m) => `- ${m.creadaEl.slice(0, 10)} · ${nombre(m.socioId)}: ${m.texto}`), TOPE_MEMORIA)
+    lineas.push('', 'MEMORIA COMPARTIDA (lo que los socios te fueron contando)', ...recuerdos.reverse())
   }
-  return lineas.join('\n')
+  if (escuchado.length) {
+    const libre = TOPE_ESTADO - lineas.join('\n').length - 300
+    const entran = queEntran(escuchado, Math.min(libre, TOPE_ESCUCHADO))
+    const resto = escuchado.length - entran.length
+    lineas.push('', `ESCUCHADO EN WHATSAPP, LA WEB E INSTAGRAM, PENDIENTE DE CONFIRMAR (${escuchado.length} en total)`, ...entran)
+    if (resto) lineas.push(`(y ${resto} más que no entran acá: se ven en Inicio y en Plata, y van apareciendo a medida que se resuelven estas)`)
+  }
+  return lineas.join('\n').slice(0, TOPE_ESTADO)
 }

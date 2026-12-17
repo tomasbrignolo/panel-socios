@@ -58,7 +58,6 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
     }
     case 'marcar_tarea_hecha': {
       const t = tarea(e.tarea_id)
-      if (R.esVencida(t, hoy)) throw new R.ErrorRegla('Esa tarea está vencida: se resuelve en la reunión semanal.')
       return { cambios: { tareas: [R.marcarHecha(t, yo.id, ahora)] }, texto: `Marcada como hecha: "${t.titulo}".` }
     }
     case 'poner_fecha_tarea': {
