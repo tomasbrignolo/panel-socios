@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useDatos } from '../data/useDatos'
 import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, textoParaTablero, tipoDe } from '../domain/reglas'
 import type { Pago } from '../domain/types'
+import { Adjuntos, abrirArchivo } from './Adjuntos'
 import { FilaPropuesta, Seccion, Vacio } from './comunes'
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`
@@ -145,18 +146,7 @@ function Fila({ p }: { p: Pago }) {
   const atrasado = pendiente && !!p.vence && p.vence < hoy
   const cargo = datos.socios.find((s) => s.id === p.creadoPor)
 
-  async function abrir() {
-    // La pestaña se abre ya, con el toque; la dirección llega después.
-    const pestana = window.open('', '_blank')
-    try {
-      const u = await acciones.comprobante(p)
-      if (pestana) pestana.location.href = u
-      else window.location.href = u
-    } catch (e) {
-      pestana?.close()
-      acciones.avisar(e instanceof Error ? e.message : 'No se pudo abrir el comprobante.')
-    }
-  }
+  const abrir = () => abrirArchivo(() => acciones.comprobante(p), acciones.avisar)
 
   return (
     <li className={`movimiento ${ingreso ? 'ingreso' : 'egreso'} ${atrasado ? 'atrasado' : ''}`}>
@@ -173,6 +163,7 @@ function Fila({ p }: { p: Pago }) {
         {cargo && ` · lo cargó ${cargo.nombre}`}
       </small>
       {p.nota && <p className="nota">{p.nota}</p>}
+      <Adjuntos destino="pago" id={p.id} />
       <div className="renglon">
         {pendiente && <button className="boton primario" onClick={() => acciones.cerrarMovimiento(p)}>{ingreso ? 'Ya se cobró' : 'Ya se pagó'}</button>}
         {p.comprobante ? (

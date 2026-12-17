@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useDatos } from '../data/useDatos'
 import { datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche, textoLista } from '../domain/reglas'
 import { ESTADOS_NOCHE, FORMATOS, INGRESOS, type EstadoNoche, type Formato, type Ingreso, type Noche } from '../domain/types'
+import { Adjuntos } from './Adjuntos'
 import { FilaTarea, NuevaTarea, Seccion, Vacio, ir } from './comunes'
 
 const numero = (v: string) => (v.trim() === '' ? null : Number(v.replace(/[^\d]/g, '')) || 0)
@@ -142,6 +143,7 @@ export function FichaNoche({ id }: { id: string }) {
           Notas
           <textarea rows={2} value={n.notas} onChange={(e) => cambiar({ notas: e.target.value })} />
         </label>
+        <Adjuntos destino="noche" id={n.id} />
 
         {pasada && (
           <div className="grilla">

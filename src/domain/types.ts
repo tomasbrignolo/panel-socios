@@ -294,6 +294,25 @@ export interface ListaEvento {
   leidoEl: string
 }
 
+/** Un archivo que ya está en la carpeta privada pero todavía no pertenece a nada. */
+export interface ArchivoSubido {
+  id: string
+  ruta: string
+  nombre: string
+  tipo: string
+}
+
+export type DestinoAdjunto = 'noche' | 'tarea' | 'decision' | 'pago'
+
+/** Una foto o un archivo sumado a una fecha, una tarea, una decisión o un pago. */
+export interface Adjunto extends ArchivoSubido {
+  destino: DestinoAdjunto
+  destinoId: string
+  socioId: string
+  creadoEl: string
+  quitado: boolean
+}
+
 export interface Datos {
   socios: Socio[]
   tareas: Tarea[]
@@ -309,6 +328,7 @@ export interface Datos {
   rutinas: Rutina[]
   preferencias: Preferencia[]
   listas: ListaEvento[]
+  adjuntos: Adjunto[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos'

@@ -1,15 +1,17 @@
 import * as R from '../domain/reglas'
-import { BLOQUES, FORMATOS, INGRESOS, SECCIONES, TIPOS_PROPUESTA, type Datos, type Decision, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Preferencia, type Propuesta, type Recuerdo, type Rutina, type Socio, type Sugerencia, type Tarea } from '../domain/types'
+import { BLOQUES, FORMATOS, INGRESOS, SECCIONES, TIPOS_PROPUESTA, type Adjunto, type ArchivoSubido, type Datos, type Decision, type DestinoAdjunto, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Preferencia, type Propuesta, type Recuerdo, type Rutina, type Socio, type Sugerencia, type Tarea } from '../domain/types'
 
 export interface Entorno {
   datos: Datos
   yo: Socio
   hoy: string
   ahora: string
+  /** Lo que el socio mandó en esta charla y se puede adjuntar. */
+  archivos?: ArchivoSubido[]
 }
 
 export interface Resultado {
-  cambios: { plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[]; rutinas?: Rutina[]; preferencias?: Preferencia[] }
+  cambios: { plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[]; rutinas?: Rutina[]; preferencias?: Preferencia[]; adjuntos?: Adjunto[] }
   /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
   texto: string
 }
@@ -37,13 +39,19 @@ function dia(v: unknown, que: string): string {
  * Traduce un pedido del asistente a cambios del panel. Usa las mismas reglas que
  * los botones: si una regla lo frena, el motivo vuelve al asistente como error.
  */
-export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, yo, hoy, ahora }: Entorno): Resultado {
+export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, yo, hoy, ahora, archivos = [] }: Entorno): Resultado {
   const e = (entrada && typeof entrada === 'object' ? entrada : {}) as Record<string, unknown>
   const socio = (id: unknown) => datos.socios.find((s) => s.id === id)
   const tarea = (id: unknown) => {
     const t = datos.tareas.find((x) => x.id === id)
     if (!t) throw new R.ErrorRegla('No existe una tarea con ese id.')
     return t
+  }
+
+  const archivo = (id: unknown) => {
+    const a = archivos.find((x) => x.id === id)
+    if (!a) throw new R.ErrorRegla('Ese archivo no está en esta charla. Hay que mandarlo de nuevo.')
+    return a
   }
 
   switch (nombre) {
@@ -112,7 +120,7 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
       const dec = R.crearDecision({ texto: cadena(e.texto), reunion, responsableId: responsable, creadaPor: yo.id, tipo }, hoy)
       return {
         cambios: { decisiones: [dec] },
-        texto: reunion ? 'Anotado en el acta de la reunión abierta.' : 'Anotado. Va a aparecer en el repaso de la próxima reunión.',
+        texto: `${reunion ? 'Anotado en el acta de la reunión abierta.' : 'Anotado. Va a aparecer en el repaso de la próxima reunión.'} (id ${dec.id})`,
       }
     }
     case 'resolver_propuesta': {
@@ -185,13 +193,28 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
       const estado = e.estado === 'pendiente' ? 'pendiente' : 'hecho'
       const tipo = e.tipo === 'ingreso' ? 'ingreso' : 'egreso'
       const fecha = e.fecha ? dia(e.fecha, 'La fecha') : hoy
+      const comprobante = e.archivo_id ? archivo(e.archivo_id) : null
       const p = R.crearMovimiento(
-        { tipo, estado, aQuien: cadena(e.a_quien), monto: Number(e.monto), dia: fecha, vence: estado === 'pendiente' ? fecha : null, medio: cadena(e.medio), nota: cadena(e.nota) },
+        { tipo, estado, aQuien: cadena(e.a_quien), monto: Number(e.monto), dia: fecha, vence: estado === 'pendiente' ? fecha : null, medio: cadena(e.medio), nota: cadena(e.nota), comprobante: comprobante?.ruta, comprobanteNombre: comprobante?.nombre },
         yo.id,
         hoy,
       )
       const que = tipo === 'ingreso' ? (estado === 'pendiente' ? 'A cobrar de' : 'Ingreso de') : estado === 'pendiente' ? 'A pagar a' : 'Egreso a'
-      return { cambios: { pagos: [p] }, texto: `Cargado en Plata: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''}. El comprobante se adjunta desde Plata.` }
+      return { cambios: { pagos: [p] }, texto: `Cargado en Plata: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''} (id ${p.id}). ${comprobante ? `Con su comprobante: ${comprobante.nombre}.` : 'Sin comprobante.'}` }
+    }
+    case 'adjuntar_archivo': {
+      const a = archivo(e.archivo_id)
+      const destino = e.destino === 'fecha' ? 'noche' : cadena(e.destino)
+      if (!['noche', 'tarea', 'decision', 'pago'].includes(destino)) throw new R.ErrorRegla('Se puede adjuntar a una fecha, una tarea, una decisión o un pago.')
+      const id = destino === 'noche' ? (datos.noches.find((n) => n.dia === dia(e.destino_id, 'El día'))?.id ?? '') : cadena(e.destino_id)
+      const cambios = R.adjuntar(a, destino as DestinoAdjunto, id, datos, yo.id, ahora)
+      const donde = {
+        noche: () => `la fecha del ${R.fechaCorta(cadena(e.destino_id))}`,
+        tarea: () => `la tarea "${datos.tareas.find((t) => t.id === id)!.titulo}"`,
+        decision: () => `la decisión "${datos.decisiones.find((x) => x.id === id)!.texto}"`,
+        pago: () => `el movimiento de ${datos.pagos.find((x) => x.id === id)!.aQuien}`,
+      }[destino as DestinoAdjunto]()
+      return { cambios, texto: `${a.nombre} quedó adjunto a ${donde}.` }
     }
     case 'anotar_sugerencia': {
       const s = R.crearSugerencia(cadena(e.texto), yo.id, ahora)

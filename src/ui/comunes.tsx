@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useDatos } from '../data/useDatos'
-import { esVencida, fechaCorta, nombreNoche, sumarDias } from '../domain/reglas'
+import { adjuntosDe, esVencida, fechaCorta, nombreNoche, sumarDias } from '../domain/reglas'
+import { Adjuntos, abrirArchivo } from './Adjuntos'
 import { TIPOS_PROPUESTA, type Propuesta, type Socio, type Tarea } from '../domain/types'
 
 export function ir(ruta: string) {
@@ -43,6 +44,7 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
   const mia = yo?.id === t.responsableId
   const vencida = esVencida(t, hoy)
   const estado = vencida ? 'vencida' : t.estado
+  const archivos = adjuntosDe(datos, 'tarea', t.id).length
 
   return (
     <li className={`tarea ${estado}`}>
@@ -67,6 +69,7 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
             {t.estado === 'en_curso' && <span className={vencida ? 'chip vencida' : ''}>{vencida ? `Venció ${fechaCorta(t.fechaCompromiso)}` : fechaCorta(t.fechaCompromiso)}</span>}
             {t.estado === 'hecha' && <span>Hecha {fechaCorta(t.hechaEl)}</span>}
             {t.estado === 'descartada' && <span>Descartada</span>}
+            {archivos > 0 && <span>{archivos === 1 ? '1 archivo' : `${archivos} archivos`}</span>}
             {noche && <span className="de-noche">{nombreNoche(noche)} · {fechaCorta(noche.dia)}</span>}
           </span>
         </button>
@@ -126,6 +129,7 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
             </div>
           )}
 
+          <Adjuntos destino="tarea" id={t.id} />
           <ol className="historial">
             {t.historial.map((m, i) => (
               <li key={i}>
@@ -165,17 +169,7 @@ export function FilaPropuesta({ p }: { p: Propuesta }) {
       : d.movimiento === 'ingreso'
         ? d.estadoPago === 'pendiente' ? 'A cobrar' : 'Ingreso'
         : d.estadoPago === 'pendiente' ? 'A pagar' : 'Egreso'
-  async function verAdjunto() {
-    const pestana = window.open('', '_blank')
-    try {
-      const u = await acciones.comprobante(d)
-      if (pestana) pestana.location.href = u
-      else window.location.href = u
-    } catch (e) {
-      pestana?.close()
-      acciones.avisar(e instanceof Error ? e.message : 'No se pudo abrir el adjunto.')
-    }
-  }
+  const verAdjunto = () => abrirArchivo(() => acciones.comprobante(d), acciones.avisar)
   return (
     <li className={`propuesta ${p.confianza}`}>
       <span className="propuesta-tipo">{rotulo}{p.confianza === 'a_confirmar' && ' · con dudas'}</span>

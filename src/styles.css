@@ -227,6 +227,16 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .asistente form textarea { flex: 1; width: auto; min-width: 0; }
 .dictar { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: var(--texto); background: var(--panel-2); border: 1px solid var(--linea); }
 .dictar[aria-pressed='true'] { background: var(--rojo); border-color: var(--rojo); color: var(--negro); }
+.dictar:disabled { opacity: 0.5; }
+.elegidos { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.elegidos li { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 10px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--linea); font-size: 0.8125rem; }
+.elegidos img { width: 36px; height: 36px; margin-left: -6px; border-radius: 10px; object-fit: cover; }
+.elegidos span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18ch; }
+.adjuntos { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 8px 0; padding: 0; }
+.adjuntos li { display: flex; align-items: center; max-width: 100%; }
+.adjunto { min-height: 36px; padding: 6px 12px; border-radius: 12px; border: 1px solid currentColor; font-size: 0.8125rem; text-align: left; overflow-wrap: anywhere; }
+.burbuja .adjunto { display: block; margin-bottom: 6px; }
+.adjunto-quitar { flex: none; width: 36px; height: 36px; font-size: 1.125rem; text-align: center; color: var(--tenue); }
 .escuchando textarea { border-color: var(--rojo); }
 .dictado-falla { flex: 1 0 100%; font-size: 0.875rem; color: var(--tenue); }
 @keyframes entrar { from { transform: translateX(24px); opacity: 0; } }

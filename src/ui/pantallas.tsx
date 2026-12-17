@@ -23,6 +23,7 @@ import {
   textoLista,
 } from '../domain/reglas'
 import { AREAS, FORMATOS, type Bloque, type Noche } from '../domain/types'
+import { Adjuntos } from './Adjuntos'
 import { FilaPropuesta, FilaTarea, Inicial, NuevaTarea, Seccion, Vacio, ir } from './comunes'
 
 const SITUACION: Record<SituacionNoche, string> = {
@@ -350,7 +351,7 @@ export function Reunion() {
         </header>
         {repaso.fueraDeReunion.length > 0 && (
           <Seccion titulo="Anotado fuera de reunión">
-            <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small></li>)}</ul>
+            <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small><Adjuntos destino="decision" id={d.id} /></li>)}</ul>
           </Seccion>
         )}
         <Seccion titulo="Actas anteriores">
@@ -363,7 +364,7 @@ export function Reunion() {
                 <p className="nota">Estuvieron: {r.asistentes.map(nombre).join(', ')}</p>
                 <ul className="decisiones">
                   {datos.decisiones.filter((d) => d.reunionId === r.id).map((d) => (
-                    <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}</li>
+                    <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}<Adjuntos destino="decision" id={d.id} /></li>
                   ))}
                 </ul>
                 {r.notas && <p className="nota">{r.notas}</p>}
@@ -437,12 +438,12 @@ export function Reunion() {
         {repaso.fueraDeReunion.length > 0 && (
           <>
             <p className="nota">Anotado fuera de reunión, para confirmar acá:</p>
-            <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small></li>)}</ul>
+            <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small><Adjuntos destino="decision" id={d.id} /></li>)}</ul>
           </>
         )}
         <ul className="decisiones">
           {decisiones.map((d) => (
-            <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}</li>
+            <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}<Adjuntos destino="decision" id={d.id} /></li>
           ))}
         </ul>
         <form

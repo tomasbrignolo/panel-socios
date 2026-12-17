@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as R from '../domain/reglas'
-import type { Datos, Decision, EstadoSugerencia, Noche, Pago, Propuesta, Reunion, Socio, Sugerencia, Tabla, Tarea } from '../domain/types'
+import type { Adjunto, ArchivoSubido, Datos, Decision, EstadoSugerencia, Noche, Pago, Propuesta, Reunion, Socio, Sugerencia, Tabla, Tarea } from '../domain/types'
 import { ejecutarHerramienta } from '../asistente/herramientas'
+import { MAX_ARCHIVO } from '../asistente/archivos'
 import { crearRepo, type Fila, type Repo } from './repo'
 
 interface Acciones {
@@ -28,7 +29,10 @@ interface Acciones {
   /** Dirección temporal para ver un comprobante. */
   comprobante(p: { comprobante?: string | null }): Promise<string>
   /** Ejecuta una acción pedida por el asistente con las reglas de siempre. Devuelve qué quedó hecho. */
-  herramienta(nombre: string, entrada: unknown): Promise<string>
+  herramienta(nombre: string, entrada: unknown, archivos?: ArchivoSubido[]): Promise<string>
+  /** Guarda un archivo de la charla en la carpeta privada. Todavía no queda adjunto a nada. */
+  subirArchivo(archivo: File): Promise<ArchivoSubido>
+  quitarAdjunto(a: Adjunto): void
   /** Los datos tal como están ahora, aunque la pantalla todavía no se haya redibujado. */
   leerDatos(): Datos
   /** Guarda el consejo del día para el equipo. Si otro socio ya lo guardó, queda el suyo. */
@@ -59,10 +63,8 @@ interface Contexto {
   acciones: Acciones
 }
 
-const MAX_COMPROBANTE = 10 * 1024 * 1024
-
 const Ctx = createContext<Contexto | null>(null)
-const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [] }
+const VACIO: Datos = { socios: [], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [] }
 
 function mezclar<T extends { id: string }>(lista: T[], filas: T[]): T[] {
   const porId = new Map(filas.map((f) => [f.id, f]))
@@ -173,7 +175,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
       guardarNoche: (n) =>
         intentar(() => {
           const c = R.cambiosAlGuardarNoche(n, datos, yo!.id, hoy, ahora())
-          guardar({ noches: filas(c.noches), tareas: filas(c.tareas) })
+          guardar({ noches: filas(c.noches), tareas: filas(c.tareas), ...(c.adjuntos.length && { adjuntos: filas(c.adjuntos) }) })
         }),
       cancelarNoche: (n) =>
         intentar(() => {
@@ -217,7 +219,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
       crearMovimiento: async (m, archivo) => {
         try {
           if (!yo) throw new R.ErrorRegla('Primero entrá al panel.')
-          if (archivo && archivo.size > MAX_COMPROBANTE) throw new R.ErrorRegla('El archivo pesa más de 10 MB. Sacale una foto más liviana o comprimí el PDF.')
+          if (archivo && archivo.size > MAX_ARCHIVO) throw new R.ErrorRegla('El archivo pesa más de 10 MB. Sacale una foto más liviana o comprimí el PDF.')
           const mov = R.crearMovimiento(m, yo.id, hoy)
           if (archivo && repo) {
             mov.comprobante = await repo.subirComprobante(archivo, mov.id)
@@ -235,7 +237,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
       adjuntarComprobante: async (p, archivo) => {
         try {
           if (!repo) return
-          if (archivo.size > MAX_COMPROBANTE) throw new R.ErrorRegla('El archivo pesa más de 10 MB.')
+          if (archivo.size > MAX_ARCHIVO) throw new R.ErrorRegla('El archivo pesa más de 10 MB.')
           const ruta = await repo.subirComprobante(archivo, p.id)
           await guardarYEsperar({ pagos: filas([{ ...p, comprobante: ruta, comprobanteNombre: archivo.name }]) })
           avisar('Comprobante guardado.')
@@ -250,9 +252,15 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         if (!repo || !p.comprobante) throw new Error('Ese movimiento no tiene comprobante.')
         return repo.abrirComprobante(p.comprobante)
       },
-      herramienta: async (nombre, entrada) => {
+      subirArchivo: async (archivo) => {
+        if (!repo || !yo) throw new R.ErrorRegla('Primero entrá al panel.')
+        const id = R.nuevoId('f')
+        return { id, ruta: await repo.subirComprobante(archivo, id), nombre: archivo.name, tipo: archivo.type }
+      },
+      quitarAdjunto: (a) => intentar(() => guardar({ adjuntos: filas([R.quitarAdjunto(a, yo!.id)]) })),
+      herramienta: async (nombre, entrada, archivos = []) => {
         if (!yo) throw new R.ErrorRegla('Primero entrá al panel.')
-        const r = ejecutarHerramienta(nombre, entrada, { datos: ultimos.current, yo, hoy, ahora: ahora() })
+        const r = ejecutarHerramienta(nombre, entrada, { datos: ultimos.current, yo, hoy, ahora: ahora(), archivos })
         await guardarYEsperar(r.cambios as Partial<Record<Tabla, Fila[]>>)
         return r.texto
       },

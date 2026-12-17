@@ -1,5 +1,5 @@
 import * as R from '../domain/reglas'
-import { BLOQUES, ESTADOS_SUGERENCIA, FORMATOS, INGRESOS, type Datos } from '../domain/types'
+import { BLOQUES, ESTADOS_SUGERENCIA, FORMATOS, INGRESOS, type Datos, type DestinoAdjunto } from '../domain/types'
 
 /** El servidor rechaza un estado de más de 60.000 letras: se deja margen. */
 export const TOPE_ESTADO = 55_000
@@ -18,20 +18,24 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   const desde = R.sumarDias(hoy, -21)
   const noche = (id: string | null) => d.noches.find((n) => n.id === id)
   const lineas: string[] = []
+  const archivos = (destino: DestinoAdjunto, id: string) => {
+    const n = R.adjuntosDe(d, destino, id).map((a) => a.nombre)
+    return n.length ? ` · archivos: ${n.join(', ')}` : ''
+  }
 
   const abiertas = d.tareas.filter(R.estaAbierta).sort(R.porFecha)
   lineas.push('TAREAS ABIERTAS (una vencida que ya se hizo la puede marcar como hecha su responsable, sin esperar a la reunión; cambiarle la fecha, pasarla o descartarla sí es en reunión)')
   for (const t of abiertas) {
     const fecha = t.estado === 'propuesta' ? 'sin fecha (propuesta)' : R.esVencida(t, hoy) ? `VENCIDA el ${t.fechaCompromiso}` : `para ${t.fechaCompromiso}`
     const n = noche(t.nocheId)
-    lineas.push(`- [${t.id}] ${nombre(t.responsableId)}: ${t.titulo} · ${fecha}${n ? ` · noche ${n.dia}` : ''}${t.creadorId !== t.responsableId ? ` · la pidió ${nombre(t.creadorId)}` : ''}`)
+    lineas.push(`- [${t.id}] ${nombre(t.responsableId)}: ${t.titulo} · ${fecha}${n ? ` · noche ${n.dia}` : ''}${t.creadorId !== t.responsableId ? ` · la pidió ${nombre(t.creadorId)}` : ''}${archivos('tarea', t.id)}`)
   }
   if (!abiertas.length) lineas.push('(ninguna)')
 
   const cerradas = d.tareas.filter((t) => t.estado === 'hecha' && (t.hechaEl ?? '') >= desde)
   if (cerradas.length) {
     lineas.push('', 'TAREAS HECHAS EN LAS ÚLTIMAS TRES SEMANAS')
-    for (const t of cerradas) lineas.push(`- ${nombre(t.responsableId)}: ${t.titulo} · hecha ${t.hechaEl}`)
+    for (const t of cerradas) lineas.push(`- [${t.id}] ${nombre(t.responsableId)}: ${t.titulo} · hecha ${t.hechaEl}${archivos('tarea', t.id)}`)
   }
 
   lineas.push('', 'PASOS DE PREPARACIÓN DE CADA FECHA (quién se ocupa de qué; de acá salen las tareas de cada noche)')
@@ -55,7 +59,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   const noches = d.noches.filter((n) => n.dia >= desde && n.dia <= R.sumarDias(hoy, 60)).sort((a, b) => (a.dia < b.dia ? -1 : 1))
   for (const n of noches) {
     if (!R.tieneProgramar(n) && n.estado !== 'cancelada') {
-      lineas.push(`- ${n.dia}: sin programa`)
+      lineas.push(`- ${n.dia}: sin programa${archivos('noche', n.id)}`)
       continue
     }
     const datos = [
@@ -71,7 +75,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     const lista = R.textoLista(d, n.dia, hoy)
     if (lista) datos.push(lista)
     const falta = n.dia >= hoy && n.estado !== 'cancelada' ? R.faltantes(n, d.tareas, hoy) : []
-    lineas.push(`- ${n.dia}: ${datos.join(' · ')}${falta.length ? ` · FALTA: ${falta.join('; ')}` : ''}`)
+    lineas.push(`- ${n.dia}: ${datos.join(' · ')}${archivos('noche', n.id)}${falta.length ? ` · FALTA: ${falta.join('; ')}` : ''}`)
   }
 
   const reunion = R.reunionAbierta(d)
@@ -81,7 +85,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   const decisiones = d.decisiones.filter((x) => x.dia >= R.sumarDias(hoy, -45)).sort((a, b) => (a.dia < b.dia ? 1 : -1))
   if (decisiones.length) {
     lineas.push('', 'DECISIONES Y AVISOS RECIENTES')
-    for (const x of decisiones) lineas.push(`- ${x.dia} (${x.tipo}): ${x.texto}${x.responsableId ? ` · a cargo de ${nombre(x.responsableId)}` : ''}`)
+    for (const x of decisiones) lineas.push(`- [${x.id}] ${x.dia} (${x.tipo}): ${x.texto}${x.responsableId ? ` · a cargo de ${nombre(x.responsableId)}` : ''}${archivos('decision', x.id)}`)
   }
 
   // Puede haber cientos: van primero las que cierran tareas o cambian responsables, después las más nuevas.
@@ -94,14 +98,14 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     if (pend.length) {
       lineas.push('', 'PLATA PENDIENTE (todavía no se pagó o no se cobró)')
       for (const g of pend) {
-        lineas.push(`- ${g.tipo === 'ingreso' ? 'A cobrar de' : 'A pagar a'} ${g.aQuien}: $${g.monto.toLocaleString('es-AR')} · ${g.vence ? `para el ${g.vence}${g.vence < hoy ? ' (atrasado)' : ''}` : 'sin fecha'}${g.nota ? ` · ${g.nota}` : ''}${g.comprobante ? '' : ' · sin comprobante'}`)
+        lineas.push(`- [${g.id}] ${g.tipo === 'ingreso' ? 'A cobrar de' : 'A pagar a'} ${g.aQuien}: $${g.monto.toLocaleString('es-AR')} · ${g.vence ? `para el ${g.vence}${g.vence < hoy ? ' (atrasado)' : ''}` : 'sin fecha'}${g.nota ? ` · ${g.nota}` : ''}${g.comprobante ? '' : ' · sin comprobante'}${archivos('pago', g.id)}`)
       }
     }
     const hechos = d.pagos.filter((g) => g.estado !== 'pendiente').sort((x, y) => (x.dia < y.dia ? 1 : -1)).slice(0, 40)
     if (hechos.length) {
       lineas.push('', 'INGRESOS Y EGRESOS CARGADOS (los últimos)')
       for (const g of hechos) {
-        lineas.push(`- ${g.dia}: ${g.tipo === 'ingreso' ? 'entró' : 'salió'} $${g.monto.toLocaleString('es-AR')} ${g.tipo === 'ingreso' ? 'de' : 'a'} ${g.aQuien}${g.medio ? ` · ${g.medio}` : ''}${g.pagoSocioId ? ` · pagó ${nombre(g.pagoSocioId)}` : ''}${g.nota ? ` · ${g.nota}` : ''}${g.comprobante ? '' : ' · sin comprobante'}`)
+        lineas.push(`- [${g.id}] ${g.dia}: ${g.tipo === 'ingreso' ? 'entró' : 'salió'} $${g.monto.toLocaleString('es-AR')} ${g.tipo === 'ingreso' ? 'de' : 'a'} ${g.aQuien}${g.medio ? ` · ${g.medio}` : ''}${g.pagoSocioId ? ` · pagó ${nombre(g.pagoSocioId)}` : ''}${g.nota ? ` · ${g.nota}` : ''}${g.comprobante ? '' : ' · sin comprobante'}${archivos('pago', g.id)}`)
       }
     }
   }

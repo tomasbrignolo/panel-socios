@@ -1,5 +1,5 @@
 import { BLOQUES, CAMPOS_FECHA, SECCIONES, TIPOS_PROPUESTA } from './types'
-import type { Area, Bloque, Datos, Decision, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea } from './types'
+import type { Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea } from './types'
 
 /** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
 export class ErrorRegla extends Error {}
@@ -337,11 +337,12 @@ export function cancelarNoche(n: Noche, tareas: Tarea[], ahora: string, por: str
  * Todo lo que cambia al guardar la ficha de una noche: si cambió de día se mueve
  * con sus pasos, y si ya tiene formato se generan los pasos que falten.
  */
-export function cambiosAlGuardarNoche(n: Noche, datos: Datos, quien: string, hoy: string, ahora: string): { noches: Noche[]; tareas: Tarea[] } {
+export function cambiosAlGuardarNoche(n: Noche, datos: Datos, quien: string, hoy: string, ahora: string): { noches: Noche[]; tareas: Tarea[]; adjuntos: Adjunto[] } {
   const original = datos.noches.find((x) => x.id === n.id)
   let noche = n
   let tareas: Tarea[] = []
   let extra: Noche[] = []
+  let adjuntos: Adjunto[] = []
   if (original && original.dia !== n.dia) {
     const destino = datos.noches.find((x) => x.dia === n.dia) ?? nocheVacia(n.dia)
     if (tieneProgramar(destino)) throw new ErrorRegla('Ese día ya tiene otra fecha cargada.')
@@ -350,11 +351,32 @@ export function cambiosAlGuardarNoche(n: Noche, datos: Datos, quien: string, hoy
     noche = { ...n, id: destino.id }
     tareas = tareasDeNoche(original, datos.tareas).map((t) => ({ ...(recalculadas.get(t.id) ?? t), nocheId: destino.id }))
     extra = [nocheVacia(original.dia)]
+    adjuntos = datos.adjuntos.filter((a) => a.destino === 'noche' && a.destinoId === original.id).map((a) => ({ ...a, destinoId: destino.id }))
   }
   const activa = noche.estado !== 'cancelada' && noche.estado !== 'realizada' && noche.dia >= hoy
   const resto = datos.tareas.filter((t) => !tareas.some((x) => x.id === t.id))
   const nuevos = activa && noche.formato ? generarChecklist(noche, datos.plantilla, [...resto, ...tareas], ahora) : []
-  return { noches: [noche, ...extra], tareas: [...tareas, ...nuevos] }
+  return { noches: [noche, ...extra], tareas: [...tareas, ...nuevos], adjuntos }
+}
+
+// ---------- fotos y archivos ----------
+
+export const adjuntosDe = (datos: Datos, destino: DestinoAdjunto, id: string): Adjunto[] =>
+  datos.adjuntos.filter((a) => !a.quitado && a.destino === destino && a.destinoId === id).sort((a, b) => (a.creadoEl < b.creadoEl ? -1 : 1))
+
+/** El primer archivo de un pago es su comprobante; los demás se suman al lado. */
+export function adjuntar(archivo: ArchivoSubido, destino: DestinoAdjunto, destinoId: string, datos: Datos, quien: string, ahora: string): { pagos?: Pago[]; adjuntos?: Adjunto[] } {
+  const existe = { noche: datos.noches, tarea: datos.tareas, decision: datos.decisiones, pago: datos.pagos }[destino].some((x) => x.id === destinoId)
+  if (!existe) throw new ErrorRegla('No encuentro a qué adjuntarle el archivo.')
+  const pago = destino === 'pago' ? datos.pagos.find((p) => p.id === destinoId) : undefined
+  if (pago?.comprobante === archivo.ruta || adjuntosDe(datos, destino, destinoId).some((a) => a.ruta === archivo.ruta)) throw new ErrorRegla('Ese archivo ya estaba adjunto ahí.')
+  if (pago && !pago.comprobante) return { pagos: [{ ...pago, comprobante: archivo.ruta, comprobanteNombre: archivo.nombre }] }
+  return { adjuntos: [{ ...archivo, id: nuevoId('a'), destino, destinoId, socioId: quien, creadoEl: ahora, quitado: false }] }
+}
+
+export function quitarAdjunto(a: Adjunto, quien: string): Adjunto {
+  if (a.socioId !== quien) throw new ErrorRegla('Lo quita quien lo sumó.')
+  return { ...a, quitado: true }
 }
 
 export function nombreNoche(n: Noche): string {
