@@ -73,7 +73,8 @@ export async function avisar(sb, hoy, { archivoEstado, clavePrivada, log = conso
     for (const [id, a] of Object.entries(avisos)) log(`[${id}] ${destinos.filter((d) => d.socio_id === id).length} dispositivos\n${a.cuerpo}`)
     return
   }
-  const { default: webpush } = await import('web-push')
+  // La versión 4 exporta las funciones sueltas, sin "default".
+  const webpush = await import('web-push')
   webpush.setVapidDetails('mailto:oyente@yamanduaudioclub.com', CLAVE_PUBLICA, clavePrivada)
   let mandados = 0
   for (const [id, a] of Object.entries(avisos)) {
