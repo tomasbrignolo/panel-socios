@@ -146,6 +146,22 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
 }
 
 /** Algo que el asistente escuchó en el grupo. No entra al panel hasta que alguien lo confirma. */
+/** Lo escuchado en los grupos: a la vista solo lo último; el resto se despliega. */
+export function ListaPropuestas({ lista }: { lista: Propuesta[] }) {
+  const [abierta, setAbierta] = useState(false)
+  const resto = lista.length - 1
+  return (
+    <>
+      <ul className="lista">{(abierta ? lista : lista.slice(0, 1)).map((p) => <FilaPropuesta key={p.id} p={p} />)}</ul>
+      {resto > 0 && (
+        <button className="boton desplegar" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
+          {abierta ? 'Mostrar solo la última' : resto === 1 ? 'Ver la otra' : `Ver las otras ${resto}`}
+        </button>
+      )}
+    </>
+  )
+}
+
 export function FilaPropuesta({ p }: { p: Propuesta }) {
   const { datos, yo, acciones } = useDatos()
   const quien = datos.socios.find((s) => s.id === p.dijo)

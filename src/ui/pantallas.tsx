@@ -24,7 +24,7 @@ import {
 } from '../domain/reglas'
 import { AREAS, FORMATOS, type Bloque, type Noche } from '../domain/types'
 import { Adjuntos } from './Adjuntos'
-import { FilaPropuesta, FilaTarea, Inicial, NuevaTarea, Seccion, Vacio, ir } from './comunes'
+import { FilaTarea, ListaPropuestas, Inicial, NuevaTarea, Seccion, Vacio, ir } from './comunes'
 
 const SITUACION: Record<SituacionNoche, string> = {
   lista: 'Lista',
@@ -150,8 +150,7 @@ export function Inicio() {
     escuchado: escuchado.length > 0 && (
         <Seccion titulo={`El asistente escuchó (${escuchado.length})`}>
           <p className="nota">Salió del grupo de WhatsApp. No entra al panel hasta que alguien lo confirme.</p>
-          <ul className="lista">{escuchado.slice(0, 5).map((p) => <FilaPropuesta key={p.id} p={p} />)}</ul>
-          {escuchado.length > 5 && <p className="nota">Y {escuchado.length - 5} más. Confirmá o descartá estas para ver las siguientes.</p>}
+          <ListaPropuestas lista={escuchado} />
         </Seccion>
       ),
     pedidos: paraAceptar.length > 0 && (

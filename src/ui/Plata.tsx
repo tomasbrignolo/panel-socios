@@ -4,7 +4,7 @@ import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resu
 import type { Renglon } from '../domain/reglas'
 import type { Pago } from '../domain/types'
 import { Adjuntos, abrirArchivo } from './Adjuntos'
-import { FilaPropuesta, Seccion, Vacio } from './comunes'
+import { ListaPropuestas, Seccion, Vacio } from './comunes'
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`
 const ARCHIVOS = 'image/*,application/pdf'
@@ -38,7 +38,7 @@ export function Plata() {
       {delGrupo.length > 0 && (
         <Seccion titulo={`De los grupos, para confirmar (${delGrupo.length})`}>
           <p className="nota">Salió de los grupos de WhatsApp y de los remitos y facturas que se mandan ahí. No suma hasta que alguien lo confirme.</p>
-          <ul className="lista">{delGrupo.map((p) => <FilaPropuesta key={p.id} p={p} />)}</ul>
+          <ListaPropuestas lista={delGrupo} />
         </Seccion>
       )}
 

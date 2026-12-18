@@ -319,3 +319,5 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
   .tablero-cifras { grid-template-columns: repeat(3, 1fr); }
   .tablero-dos { grid-template-columns: 1fr 1fr; gap: 14px; }
 }
+
+.boton.desplegar { margin-top: 10px; width: 100%; justify-content: center; }
