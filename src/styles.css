@@ -289,3 +289,33 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 
 /* Invitación a recibir avisos */
 .avisos { display: grid; gap: 8px; margin-top: 18px; padding: 16px; border-radius: var(--radio); background: var(--panel); border: 1px solid rgba(248, 250, 44, 0.35); }
+
+/* Tablero de finanzas */
+.tablero-cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+.tablero-cifras p { display: grid; gap: 6px; align-content: start; padding: 14px 16px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--linea); }
+.tablero-cifras p.principal { grid-column: 1 / -1; }
+.tablero-cifras span, .tablero-bloque h3 { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tenue); font-weight: 500; }
+.tablero-cifras b { font: 700 1.25rem/1.1 var(--titulo); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tablero-cifras p.principal b { font-size: 2rem; }
+.tablero-cifras small { color: var(--tenue); font-size: 0.8125rem; }
+.tablero-bloque { margin-top: 14px; padding: 16px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--linea); }
+.tablero-bloque h3 { margin: 0 0 12px; }
+.tablero-bloque .enlace { margin-top: 10px; }
+.tablero-meses, .tablero-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.tablero-meses li > div, .tablero-barras li > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.tablero-meses li > div span { text-transform: capitalize; font-weight: 500; }
+.tablero-meses p { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; }
+.tablero-meses p small { color: var(--tenue); font-size: 0.8125rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tablero-meses i, .tablero-barras i { display: block; height: 8px; border-radius: 4px; flex: none; }
+.tablero-meses i { max-width: calc(100% - 150px); }
+.tablero-meses i.entro { background: var(--verde); }
+.tablero-meses i.salio { background: var(--rojo); }
+.tablero-barras li > div span { overflow-wrap: anywhere; }
+.tablero-barras li > div small { color: var(--tenue); }
+.tablero-barras b { white-space: nowrap; }
+.tablero-barras i { margin-top: 6px; background: var(--amarillo); }
+.tablero-dos { display: grid; gap: 0; }
+@media (min-width: 720px) {
+  .tablero-cifras { grid-template-columns: repeat(3, 1fr); }
+  .tablero-dos { grid-template-columns: 1fr 1fr; gap: 14px; }
+}

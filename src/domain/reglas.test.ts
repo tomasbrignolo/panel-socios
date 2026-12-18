@@ -13,6 +13,7 @@ import {
   descartarPropuesta,
   deudaPlata,
   cambiarResponsablePaso,
+  tableroFinanzas,
   textoParaTablero,
   crearDecision,
   crearTarea,
@@ -445,6 +446,16 @@ describe('deuda para el tablero', () => {
       { mes: '2026-11', entro: 0, salio: 100000, saldo: -100000 },
     ])
     expect(d.fuentes).toEqual([{ medio: 'Efectivo', total: 400000 }])
+  })
+
+  it('arma el tablero de finanzas', () => {
+    const t = tableroFinanzas(pagos, '2026-12-04')
+    expect(t).toMatchObject({ entro: 900000, salio: 500000, saldo: 400000, deuda: 5000000, vencido: 500000, aCobrar: 200000, posicion: -4400000, tope: 900000, movimientos: 3, desde: '2026-11-20' })
+    expect(t.meses.map((m) => m.mes)).toEqual(['2026-11', '2026-12'])
+    expect(t.pagados[0]).toEqual({ nombre: 'La Previa', total: 400000, cantidad: 1 })
+    expect(t.origenes).toEqual([{ nombre: 'Barra', total: 900000, cantidad: 1 }])
+    expect(t.medios.map((m) => m.nombre)).toEqual(['Efectivo', 'Galicia'])
+    expect(tableroFinanzas([], '2026-12-04')).toMatchObject({ saldo: 0, posicion: 0, meses: [], desde: null })
   })
 
   it('arma el texto para pegar en el tablero', () => {

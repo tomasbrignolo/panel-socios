@@ -993,6 +993,48 @@ export function deudaPlata(pagos: Pago[], hoy: string) {
   }
 }
 
+export interface Renglon { nombre: string; total: number; cantidad: number }
+
+/** El tablero de finanzas: caja, deuda y a cobrar; el mes por mes; a quién se le pagó y de quién entró. */
+export function tableroFinanzas(pagos: Pago[], hoy: string) {
+  const d = deudaPlata(pagos, hoy)
+  const r = resumenPlata(pagos, hoy)
+  const agrupar = (lista: Pago[], clave: (p: Pago) => string, vacio: string): Renglon[] => {
+    const m = new Map<string, Renglon>()
+    for (const p of lista) {
+      const k = claveNombre(clave(p)) || vacio
+      const x = m.get(k) ?? { nombre: clave(p).trim() || vacio, total: 0, cantidad: 0 }
+      x.total += p.monto
+      x.cantidad += 1
+      m.set(k, x)
+    }
+    return [...m.values()].sort((a, b) => b.total - a.total)
+  }
+  const egresos = r.hechos.filter((p) => tipoDe(p) === 'egreso')
+  const ingresos = r.hechos.filter((p) => tipoDe(p) === 'ingreso')
+  const entro = ingresos.reduce((n, p) => n + p.monto, 0)
+  const salio = egresos.reduce((n, p) => n + p.monto, 0)
+  const meses = [...d.meses].reverse()
+  return {
+    entro,
+    salio,
+    saldo: entro - salio,
+    deuda: d.total,
+    vencido: d.vencido,
+    aCobrar: r.aCobrar,
+    /** Lo que queda si se cobra todo lo que falta cobrar y se paga todo lo que se debe. */
+    posicion: entro - salio + r.aCobrar - d.total,
+    meses,
+    tope: Math.max(1, ...meses.flatMap((m) => [m.entro, m.salio])),
+    pagados: agrupar(egresos, (p) => p.aQuien, 'Sin nombre'),
+    origenes: agrupar(ingresos, (p) => p.aQuien, 'Sin nombre'),
+    medios: agrupar(egresos, (p) => p.medio, 'Sin medio cargado'),
+    acreedores: d.acreedores,
+    movimientos: r.hechos.length,
+    desde: r.hechos.length ? r.hechos[r.hechos.length - 1].dia : null,
+  }
+}
+
 /** Los números al día, en texto plano, para pegar en el tablero de finanzas. */
 export function textoParaTablero(pagos: Pago[], hoy: string): string {
   const d = deudaPlata(pagos, hoy)

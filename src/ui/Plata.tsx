@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useDatos } from '../data/useDatos'
-import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, textoParaTablero, tipoDe } from '../domain/reglas'
+import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
+import type { Renglon } from '../domain/reglas'
 import type { Pago } from '../domain/types'
 import { Adjuntos, abrirArchivo } from './Adjuntos'
 import { FilaPropuesta, Seccion, Vacio } from './comunes'
@@ -30,7 +31,9 @@ export function Plata() {
         <p><span>Entró este mes</span><b>{pesos(r.entroEsteMes)}</b></p>
         <p><span>Salió este mes</span><b>{pesos(r.salioEsteMes)}</b></p>
       </div>
-      <p className="nota">Suma solo lo cargado acá. No reemplaza el tablero de finanzas ni el arqueo de caja.</p>
+      <p className="nota">Suma solo lo cargado acá. No reemplaza el arqueo de caja.</p>
+
+      <Tablero />
 
       {delGrupo.length > 0 && (
         <Seccion titulo={`De los grupos, para confirmar (${delGrupo.length})`}>
@@ -67,7 +70,76 @@ export function Plata() {
   )
 }
 
-/** Lo que se debe por acreedor y el mes por mes: la base del tablero de finanzas. */
+const conSigno = (n: number) => `${n < 0 ? '−' : ''}${pesos(Math.abs(n))}`
+
+/** Barras de mayor a menor: a quién se le pagó, de quién entró o de qué medio salió. */
+function Barras({ titulo, filas, vacio }: { titulo: string; filas: Renglon[]; vacio: string }) {
+  const [todo, setTodo] = useState(false)
+  const tope = filas[0]?.total || 1
+  const visibles = todo ? filas : filas.slice(0, 6)
+  return (
+    <div className="tablero-bloque">
+      <h3>{titulo}</h3>
+      {filas.length ? (
+        <ul className="tablero-barras">
+          {visibles.map((f) => (
+            <li key={f.nombre}>
+              <div><span>{f.nombre}{f.cantidad > 1 && <small> · {f.cantidad}</small>}</span><b>{pesos(f.total)}</b></div>
+              <i style={{ width: `${Math.max(2, (f.total / tope) * 100)}%` }} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="nota">{vacio}</p>
+      )}
+      {filas.length > 6 && <button className="enlace" onClick={() => setTodo(!todo)}>{todo ? 'Ver menos' : `Ver los ${filas.length}`}</button>}
+    </div>
+  )
+}
+
+/** El tablero de finanzas: la foto entera de la plata, armada con lo cargado y confirmado en el panel. */
+function Tablero() {
+  const { datos, hoy } = useDatos()
+  const t = tableroFinanzas(datos.pagos, hoy)
+  return (
+    <Seccion titulo="Tablero de finanzas">
+      <p className="nota">
+        {t.desde ? `Se arma solo con los ${t.movimientos} movimientos confirmados desde el ${fechaCorta(t.desde)} y los pendientes cargados.` : 'Se arma solo con lo cargado acá. Todavía no hay movimientos.'} Lo que está en "para confirmar" no suma.
+      </p>
+      <div className="tablero-cifras">
+        <p className="principal"><span>Saldo de lo cargado</span><b className={t.saldo < 0 ? 'rojo' : ''}>{conSigno(t.saldo)}</b><small>Entró {pesos(t.entro)} · salió {pesos(t.salio)}</small></p>
+        <p><span>Deuda pendiente</span><b>{pesos(t.deuda)}</b><small>{t.vencido > 0 ? `Vencido ${pesos(t.vencido)}` : t.deuda ? 'Nada vencido' : 'Sin pendientes cargados'}</small></p>
+        <p><span>Falta cobrar</span><b>{pesos(t.aCobrar)}</b><small>Pendientes de cobro</small></p>
+        <p><span>Si se cobra y se paga todo</span><b className={t.posicion < 0 ? 'rojo' : ''}>{conSigno(t.posicion)}</b><small>Saldo + a cobrar − deuda</small></p>
+      </div>
+
+      <div className="tablero-bloque">
+        <h3>Mes por mes</h3>
+        {t.meses.length ? (
+          <ul className="tablero-meses">
+            {t.meses.map((m) => (
+              <li key={m.mes}>
+                <div><span>{nombreMes(m.mes)}</span><b className={m.saldo < 0 ? 'rojo' : ''}>{conSigno(m.saldo)}</b></div>
+                <p><i className="entro" style={{ width: `${Math.max(1, (m.entro / t.tope) * 100)}%` }} /><small>Entró {pesos(m.entro)}</small></p>
+                <p><i className="salio" style={{ width: `${Math.max(1, (m.salio / t.tope) * 100)}%` }} /><small>Salió {pesos(m.salio)}</small></p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="nota">Todavía no hay meses con movimientos.</p>
+        )}
+      </div>
+
+      <div className="tablero-dos">
+        <Barras titulo="A quién se le pagó" filas={t.pagados} vacio="Todavía no hay egresos cargados." />
+        <Barras titulo="De dónde entró" filas={t.origenes} vacio="Todavía no hay ingresos cargados." />
+      </div>
+      <Barras titulo="De qué medio salió" filas={t.medios} vacio="Todavía no hay egresos cargados." />
+    </Seccion>
+  )
+}
+
+/** Lo que se debe por acreedor, y el botón para llevarse los números en texto. */
 function Deuda() {
   const { datos, hoy, acciones } = useDatos()
   const d = deudaPlata(datos.pagos, hoy)
@@ -89,12 +161,12 @@ function Deuda() {
       ok = document.execCommand('copy')
       t.remove()
     }
-    acciones.avisar(ok ? 'Copiado. Pegalo en el tablero de finanzas.' : 'No se pudo copiar. Probá de nuevo.')
+    acciones.avisar(ok ? 'Copiado.' : 'No se pudo copiar. Probá de nuevo.')
   }
 
   return (
     <Seccion titulo="Deuda" extra={<button className="boton" onClick={copiar}>Copiar para el tablero</button>}>
-      <p className="nota">Sale de los pendientes y movimientos cargados acá. El botón copia estos números para pegarlos en el tablero de finanzas.</p>
+      <p className="nota">Lo que falta pagar, por acreedor. El botón copia todos los números en texto, para pasarlos por WhatsApp o pegarlos en otro lado.</p>
       {d.acreedores.length ? (
         <ul className="lista">
           {d.acreedores.map((a) => (
@@ -115,24 +187,6 @@ function Deuda() {
       ) : (
         <Vacio>No hay deuda cargada. Se arma con los pendientes de pago.</Vacio>
       )}
-      {d.meses.length > 0 && (
-        <div className="plata-meses">
-          <table>
-            <thead><tr><th>Mes</th><th>Entró</th><th>Salió</th><th>Saldo</th></tr></thead>
-            <tbody>
-              {d.meses.map((m) => (
-                <tr key={m.mes}>
-                  <th>{nombreMes(m.mes)}</th>
-                  <td>{pesos(m.entro)}</td>
-                  <td>{pesos(m.salio)}</td>
-                  <td className={m.saldo < 0 ? 'rojo' : ''}>{m.saldo < 0 ? '−' : ''}{pesos(Math.abs(m.saldo))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {d.fuentes.length > 0 && <p className="nota">Este mes salió de: {d.fuentes.map((f) => `${f.medio} ${pesos(f.total)}`).join(' · ')}.</p>}
     </Seccion>
   )
 }
