@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useDatos } from '../data/useDatos'
 import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
 import type { Renglon } from '../domain/reglas'
@@ -20,53 +20,100 @@ export function Plata() {
   return (
     <>
       <header className="portada">
-        <p className="sobre">Ingresos y egresos</p>
+        <p className="sobre">Finanzas</p>
         <h1>Plata.</h1>
-        <p className="bajada">Lo que entró, lo que salió y lo que falta pagar o cobrar, con el remito o la factura de cada cosa.</p>
+        <p className="bajada">Los números generales del bar y lo que se habla de plata en los grupos de WhatsApp. Acá no hay que cargar nada.</p>
       </header>
 
-      <div className="plata-resumen">
-        <p><span>Falta pagar</span><b>{pesos(r.aPagar)}</b></p>
-        <p><span>Falta cobrar</span><b>{pesos(r.aCobrar)}</b></p>
-        <p><span>Entró este mes</span><b>{pesos(r.entroEsteMes)}</b></p>
-        <p><span>Salió este mes</span><b>{pesos(r.salioEsteMes)}</b></p>
-      </div>
-      <p className="nota">Suma solo lo cargado acá. No reemplaza el arqueo de caja.</p>
-
-      <Tablero />
+      <PanelGeneral />
 
       {delGrupo.length > 0 && (
-        <Seccion titulo={`De los grupos, para confirmar (${delGrupo.length})`}>
-          <p className="nota">Salió de los grupos de WhatsApp y de los remitos y facturas que se mandan ahí. No suma hasta que alguien lo confirme.</p>
+        <Seccion titulo={`Del WhatsApp, para confirmar (${delGrupo.length})`}>
+          <p className="nota">Pagos, cobros, remitos y facturas que se mandaron a los grupos. No suman hasta que alguien los confirme.</p>
           <ListaPropuestas lista={delGrupo} />
         </Seccion>
       )}
 
-      <Deuda />
-
-      <Seccion titulo="Cargar un movimiento">
-        <Nuevo />
-      </Seccion>
-
-      <Seccion titulo={`Pendientes${r.pendientes.length ? ` (${r.pendientes.length})` : ''}`}>
-        {r.atrasados > 0 && <p className="nota aviso">{r.atrasados === 1 ? 'Hay 1 atrasado.' : `Hay ${r.atrasados} atrasados.`}</p>}
-        {r.pendientes.length ? <ul className="lista">{r.pendientes.map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>Nada pendiente de pagar ni de cobrar.</Vacio>}
-      </Seccion>
-
-      <Seccion
-        titulo="Hechos"
-        extra={
-          <div className="plata-filtro" role="group" aria-label="Qué mostrar">
-            {(['todo', 'egreso', 'ingreso'] as const).map((v) => (
-              <button key={v} aria-pressed={ver === v} onClick={() => setVer(v)}>{v === 'todo' ? 'Todo' : v === 'egreso' ? 'Egresos' : 'Ingresos'}</button>
-            ))}
-          </div>
-        }
-      >
-        {hechos.length ? <ul className="lista">{hechos.slice(0, 80).map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>Todavía no hay movimientos cargados.</Vacio>}
-        {hechos.length > 80 && <p className="nota">Se muestran los últimos 80.</p>}
-      </Seccion>
+      <Plegable titulo="Movimientos ya confirmados" detalle={`${r.hechos.length} hechos · ${r.pendientes.length} pendientes`}>
+        <p className="nota">Solo lo que se confirmó o se cargó a mano acá. No es la contabilidad del bar.</p>
+        <div className="plata-resumen">
+          <p><span>Falta pagar</span><b>{pesos(r.aPagar)}</b></p>
+          <p><span>Falta cobrar</span><b>{pesos(r.aCobrar)}</b></p>
+          <p><span>Entró este mes</span><b>{pesos(r.entroEsteMes)}</b></p>
+          <p><span>Salió este mes</span><b>{pesos(r.salioEsteMes)}</b></p>
+        </div>
+        <Tablero />
+        <Deuda />
+        <Seccion titulo={`Pendientes${r.pendientes.length ? ` (${r.pendientes.length})` : ''}`}>
+          {r.atrasados > 0 && <p className="nota aviso">{r.atrasados === 1 ? 'Hay 1 atrasado.' : `Hay ${r.atrasados} atrasados.`}</p>}
+          {r.pendientes.length ? <ul className="lista">{r.pendientes.map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>Nada pendiente de pagar ni de cobrar.</Vacio>}
+        </Seccion>
+        <Seccion
+          titulo="Hechos"
+          extra={
+            <div className="plata-filtro" role="group" aria-label="Qué mostrar">
+              {(['todo', 'egreso', 'ingreso'] as const).map((v) => (
+                <button key={v} aria-pressed={ver === v} onClick={() => setVer(v)}>{v === 'todo' ? 'Todo' : v === 'egreso' ? 'Egresos' : 'Ingresos'}</button>
+              ))}
+            </div>
+          }
+        >
+          {hechos.length ? <ul className="lista">{hechos.slice(0, 80).map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>Todavía no hay movimientos cargados.</Vacio>}
+          {hechos.length > 80 && <p className="nota">Se muestran los últimos 80.</p>}
+        </Seccion>
+        <Seccion titulo="Corregir a mano">
+          <p className="nota">Solo si algo no pasó por los grupos. Lo normal es que llegue solo desde WhatsApp.</p>
+          <Nuevo />
+        </Seccion>
+      </Plegable>
     </>
+  )
+}
+
+/** Un bloque que arranca cerrado: se abre tocando el título. */
+function Plegable({ titulo, detalle, children }: { titulo: string; detalle?: string; children: ReactNode }) {
+  return (
+    <details className="plegable">
+      <summary><b>{titulo}</b>{detalle && <small>{detalle}</small>}</summary>
+      <div className="plegable-cuerpo">{children}</div>
+    </details>
+  )
+}
+
+/** Montos grandes en millones, para leerlos de un vistazo. */
+const corto = (n: number) => (Math.abs(n) >= 1_000_000 ? `$${(n / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 1 })} M` : pesos(n))
+const renglones = (l: { nombre: string; monto: number }[]): Renglon[] => l.map((x) => ({ nombre: x.nombre, total: x.monto, cantidad: 1 }))
+
+/** Los números generales del bar: ventas, lo que se va por mes, lo que queda y la deuda por acreedor. */
+function PanelGeneral() {
+  const { datos } = useDatos()
+  const foto = [...datos.finanzas].sort((a, b) => (a.dia < b.dia ? 1 : -1))[0]
+  if (!foto)
+    return (
+      <Seccion titulo="Panel general">
+        <Vacio>Todavía no hay números generales cargados.</Vacio>
+      </Seccion>
+    )
+  const f = foto.datos
+  const ultima = f.ventas[f.ventas.length - 1]
+  const deuda = f.deuda.reduce((n, d) => n + d.total, 0)
+  const gasto = f.gastos.reduce((n, g) => n + g.monto, 0)
+  return (
+    <Seccion titulo="Panel general">
+      <p className="nota">Números al {fechaCorta(foto.dia)}{foto.fuente && `, ${foto.fuente}`}. No se actualizan solos: cambian cuando se carga una foto nueva.</p>
+      <div className="tablero-cifras">
+        <p className="principal"><span>Deuda total</span><b className="rojo">{corto(deuda)}</b><small>{f.deuda.map((d) => `${d.rubro} ${corto(d.total)}`).join(' · ')}</small></p>
+        {ultima && <p><span>Venta de {nombreMes(ultima.mes)}</span><b>{corto(ultima.neto)}</b><small>Venta neta del mes</small></p>}
+        <p><span>Queda por mes</span><b>{corto(f.queda)}</b><small>Para bajar deuda</small></p>
+        <p><span>En las cuentas</span><b>{corto(f.liquidez)}</b><small>Plata disponible</small></p>
+      </div>
+      <Barras titulo="Venta neta, mes por mes" filas={f.ventas.map((v) => ({ nombre: nombreMes(v.mes), total: v.neto, cantidad: 1 }))} vacio="Sin ventas cargadas." />
+      <Barras titulo={`Lo que se va por mes · ${corto(gasto)}`} filas={renglones(f.gastos)} vacio="Sin gastos cargados." />
+      {f.deuda.map((d) => (
+        <Barras key={d.rubro} titulo={`Deuda · ${d.rubro} · ${corto(d.total)}`} filas={renglones(d.items)} vacio="Sin detalle por acreedor." />
+      ))}
+      {f.futuras.length > 0 && <Barras titulo="Compromisos que vienen (no están en la deuda)" filas={renglones(f.futuras)} vacio="" />}
+    </Seccion>
   )
 }
 
@@ -75,7 +122,7 @@ const conSigno = (n: number) => `${n < 0 ? '−' : ''}${pesos(Math.abs(n))}`
 /** Barras de mayor a menor: a quién se le pagó, de quién entró o de qué medio salió. */
 function Barras({ titulo, filas, vacio }: { titulo: string; filas: Renglon[]; vacio: string }) {
   const [todo, setTodo] = useState(false)
-  const tope = filas[0]?.total || 1
+  const tope = Math.max(1, ...filas.map((f) => f.total))
   const visibles = todo ? filas : filas.slice(0, 6)
   return (
     <div className="tablero-bloque">
@@ -83,7 +130,7 @@ function Barras({ titulo, filas, vacio }: { titulo: string; filas: Renglon[]; va
       {filas.length ? (
         <ul className="tablero-barras">
           {visibles.map((f) => (
-            <li key={f.nombre}>
+            <li key={`${f.nombre}-${f.total}`}>
               <div><span>{f.nombre}{f.cantidad > 1 && <small> · {f.cantidad}</small>}</span><b>{pesos(f.total)}</b></div>
               <i style={{ width: `${Math.max(2, (f.total / tope) * 100)}%` }} />
             </li>
@@ -102,7 +149,7 @@ function Tablero() {
   const { datos, hoy } = useDatos()
   const t = tableroFinanzas(datos.pagos, hoy)
   return (
-    <Seccion titulo="Tablero de finanzas">
+    <Seccion titulo="Resumen de lo cargado">
       <p className="nota">
         {t.desde ? `Se arma solo con los ${t.movimientos} movimientos confirmados desde el ${fechaCorta(t.desde)} y los pendientes cargados.` : 'Se arma solo con lo cargado acá. Todavía no hay movimientos.'} Lo que está en "para confirmar" no suma.
       </p>

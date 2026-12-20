@@ -321,3 +321,14 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 }
 
 .boton.desplegar { margin-top: 10px; width: 100%; justify-content: center; }
+
+/* Bloques que arrancan cerrados */
+.plegable { margin-top: 22px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--linea); }
+.plegable > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; padding: 16px 18px; cursor: pointer; list-style: none; }
+.plegable > summary::-webkit-details-marker { display: none; }
+.plegable > summary b { font: 700 1.0625rem/1.2 var(--titulo); }
+.plegable > summary b::before { content: '+'; display: inline-block; width: 1.1em; color: var(--amarillo); }
+.plegable[open] > summary b::before { content: '−'; }
+.plegable > summary small { color: var(--tenue); font-size: 0.8125rem; }
+.plegable-cuerpo { padding: 0 18px 18px; }
+.plegable-cuerpo > .seccion:first-child { margin-top: 0; }

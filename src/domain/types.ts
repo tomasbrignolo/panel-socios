@@ -240,6 +240,33 @@ export interface Recuerdo {
   creadaEl: string
 }
 
+/** Un acreedor o un renglón de gasto dentro de la foto de finanzas. */
+export interface RenglonFoto { nombre: string; monto: number }
+
+/** Los números generales del bar a una fecha, como los lleva quien maneja las finanzas. En pesos. */
+export interface FotoDatos {
+  ventas: { mes: string; neto: number }[]
+  /** Lo que se va por mes: fijos, sueldos y otros gastos. */
+  gastos: RenglonFoto[]
+  /** Lo que queda por mes para bajar deuda. */
+  queda: number
+  /** Plata en las cuentas. */
+  liquidez: number
+  deuda: { rubro: string; total: number; items: RenglonFoto[] }[]
+  /** Compromisos que todavía no vencieron y no están en la deuda. */
+  futuras: RenglonFoto[]
+}
+
+/** Una foto de las finanzas. La que vale es la de fecha más nueva. */
+export interface FotoFinanzas {
+  id: string
+  dia: string
+  fuente: string
+  datos: FotoDatos
+  socioId: string
+  creadoEl: string
+}
+
 /** El consejo que Yamandú le deja al equipo cada día en Inicio. Uno por día. */
 export interface Consejo {
   id: string
@@ -329,6 +356,7 @@ export interface Datos {
   preferencias: Preferencia[]
   listas: ListaEvento[]
   adjuntos: Adjunto[]
+  finanzas: FotoFinanzas[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas'
