@@ -101,7 +101,7 @@ tarea_cumplida, según la tarea:
 - Cualquier otra tarea, solo si su propio texto describe algo que se ve publicado.
 Nunca se demuestran con una publicación: pauta fondeada, técnica, personal, cobertura de foto y video, press kit, números de la noche, pagos.
 
-dato_fecha: solo para noches de <proximas_fechas> o noches futuras publicadas que falten ahí, y solo si el dato falta o contradice lo cargado. Una propuesta por campo. "campo" es titulo, horarios, ingreso, precios o line. Para "ingreso", "valor" es lista, ticket, puerta o libre. Para "line", los nombres separados por coma. Si lo publicado en la web y en Instagram se contradice, va "a_confirmar" y lo explicás en "duda".
+dato_fecha: solo para noches de <proximas_fechas> o noches futuras publicadas que falten ahí, y solo si el dato falta o contradice lo cargado. Una propuesta por campo. "campo" es titulo, horarios, ingreso, precios o line. Para "ingreso", "valor" es lista, ticket, puerta o libre. Para "line", los nombres separados por coma, cada uno con su cuenta de Instagram entre paréntesis si la publicación lo etiqueta o lo menciona, así: "Fulano (@fulano), Mengano". Nunca inventes una cuenta. Las fechas de Almas o AL+ que no se hacen en Yamandú no van. Si lo publicado en la web y en Instagram se contradice, va "a_confirmar" y lo explicás en "duda".
 
 En cada propuesta: "publicacion" es el número entre corchetes; "cita" son palabras textuales cortas de esa publicación; "resumen" es una oración neutra en castellano rioplatense que diga qué noche es y dónde se vio; "duda" va vacía si la confianza es alta. Los campos que no correspondan van en null. Una lista vacía es un resultado válido.`
 

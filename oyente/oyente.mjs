@@ -249,6 +249,8 @@ Qué proponer:
   "aQuien" es a quién se le paga o de quién entra (el proveedor o el concepto, nunca un CUIT ni una cuenta). "fecha" es el día del pago, del cobro o del comprobante. "medio" es efectivo, transferencia, Mercado Pago, cheque, tarjeta, si se sabe. Un presupuesto, una cotización o un pedido sin precio no es un movimiento. Si un mismo comprobante aparece más de una vez, proponelo una sola vez.
 - aviso: algo que los cinco deberían tratar en la próxima reunión y no encaja en lo anterior.
 
+Almas (AL+ Studio, AL+ Productora) es otra unidad de los mismos socios y este panel es solo de Yamandú. De Almas no se propone nada: ni fechas, ni eventos, ni tareas, ni datos de sus noches (por ejemplo sus fiestas de Navidad y Año Nuevo). La única excepción es la plata que afecta a Yamandú: un gasto o un cobro compartido, o plata que pasa de una unidad a la otra.
+
 Cuándo no proponer nada: charla social, chistes, memes, ironías, quejas sin pedido concreto, y cualquier cosa que ya esté reflejada en el estado del panel. Son amigos y se hablan en broma: si un mensaje puede ser un chiste, no lo conviertas en un hecho. Un tramo sin nada para anotar es un resultado válido; devolvé la lista vacía.
 
 Algunos mensajes traen un adjunto (foto o PDF) que vas a ver después del tramo, rotulado con el número del mensaje. Leelo: suele ser un remito, una factura o un comprobante de pago, y el monto, el proveedor y el vencimiento salen de ahí. La propuesta va atada al número de ese mensaje y la "cita" es una descripción corta del adjunto ("Factura de X por $Y"). Si el adjunto no se lee bien o no queda claro si ya se pagó, va como "a_confirmar". No copies CUIT, CBU, alias, números de cuenta, domicilios ni datos de personas que figuren en el documento.

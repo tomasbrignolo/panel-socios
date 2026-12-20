@@ -13,6 +13,8 @@ import {
   descartarPropuesta,
   deudaPlata,
   cambiarResponsablePaso,
+  lineDeTexto,
+  propuestasAutomaticas,
   tableroFinanzas,
   textoParaTablero,
   crearDecision,
@@ -520,5 +522,21 @@ describe('anotados en las listas', () => {
     expect(textoLista(d, '2026-12-04', '2026-12-17')).toBe('131 en lista, 27 ingresaron')
     expect(textoLista(d, '2026-11-28', '2026-12-17')).toBe('41 en lista, ingresos sin marcar')
     expect(textoLista(d, '2026-12-19', '2026-12-17')).toBe('')
+  })
+})
+
+describe('lo publicado completa las fichas solo', () => {
+  it('lee el line con el Instagram de cada artista', () => {
+    expect(lineDeTexto('Lolu Menayed (@lolumenayed), BF y Zappa (zappa.dj)')).toEqual([
+      { nombre: 'Lolu Menayed', instagram: '@lolumenayed' },
+      { nombre: 'BF', instagram: '' },
+      { nombre: 'Zappa', instagram: '@zappa.dj' },
+    ])
+  })
+
+  it('solo entra solo lo visto en la web o en Instagram y sin dudas', () => {
+    const p = (x: Partial<Propuesta>): Propuesta => ({ id: 'a', tipo: 'dato_fecha', resumen: '', cita: '', dijo: 'Web', dichoEl: '2026-12-19T10:00:00', confianza: 'alta', duda: '', datos: {}, estado: 'pendiente', resueltaPor: null, resueltaEl: null, creadaEl: '', ...x })
+    const d = datos({ propuestas: [p({ id: 'web' }), p({ id: 'ig', dijo: 'Instagram' }), p({ id: 'duda', confianza: 'a_confirmar' }), p({ id: 'socio', dijo: 'tincho' }), p({ id: 'pago', tipo: 'pago' }), p({ id: 'vieja', estado: 'confirmada' })] })
+    expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['ig', 'web'])
   })
 })

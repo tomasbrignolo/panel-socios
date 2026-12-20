@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDatos } from '../data/useDatos'
-import { datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche, textoLista } from '../domain/reglas'
+import { datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche } from '../domain/reglas'
 import { ESTADOS_NOCHE, FORMATOS, INGRESOS, type EstadoNoche, type Formato, type Ingreso, type Noche } from '../domain/types'
 import { Adjuntos } from './Adjuntos'
 import { FilaTarea, NuevaTarea, Seccion, Vacio, ir } from './comunes'
@@ -42,7 +42,8 @@ export function FichaNoche({ id }: { id: string }) {
   }
   const pasos = guardada ? tareasDeNoche(guardada, datos.tareas).sort(porFecha) : []
   const falta = datosFaltantes(n)
-  const lista = textoLista(datos, n.dia, hoy)
+  const delDia = datos.listas.filter((l) => l.dia === n.dia)
+  const publico = { anotados: delDia.reduce((s, l) => s + l.anotados, 0), ingresaron: delDia.reduce((s, l) => s + l.ingresaron, 0), eventos: delDia.map((l) => l.nombre) }
   const sit = situacionNoche(n, datos.tareas, hoy)
   const pasada = n.dia < hoy || n.estado === 'realizada'
   const line = n.line.length ? n.line : [{ nombre: '', instagram: '' }]
@@ -60,8 +61,20 @@ export function FichaNoche({ id }: { id: string }) {
           {sit === 'realizada' && 'Esta noche ya pasó. Cargá los números abajo.'}
           {sit === 'cancelada' && 'Fecha cancelada.'}
         </p>
-        {lista && <p className="nota">{lista}.</p>}
       </header>
+
+      <Seccion titulo={pasada ? 'Público que hubo' : 'Público hasta ahora'}>
+        <div className="plata-resumen">
+          <p><span>En lista</span><b>{publico.anotados || '—'}</b></p>
+          <p><span>Ingresaron por lista</span><b>{publico.ingresaron || '—'}</b></p>
+          <p><span>Tickets vendidos</span><b>—</b></p>
+          <p><span>QR validados</span><b>—</b></p>
+        </div>
+        <p className="nota">
+          {publico.eventos.length ? `Lista: ${publico.eventos.join(' · ')}.` : 'Esta fecha no tiene lista en la app de listas.'}
+          {publico.anotados > 0 && !publico.ingresaron && pasada && ' En la puerta no se marcaron los ingresos.'} Los tickets y los QR van a aparecer cuando se conecte Passline.
+        </p>
+      </Seccion>
 
       <Seccion titulo="La noche">
         <div className="grilla">

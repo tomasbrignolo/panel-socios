@@ -124,6 +124,32 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
     return () => dejar()
   }, [recargar, avisar])
 
+  // Lo que el club ya publicó en la web o en Instagram completa las fichas solo, sin que nadie lo confirme.
+  const aplicadas = useRef(new Set<string>())
+  useEffect(() => {
+    if (!repo || !yo) return
+    const nuevas = R.propuestasAutomaticas(datos).filter((p) => !aplicadas.current.has(p.id))
+    if (!nuevas.length) return
+    let actual = datos
+    const propuestas = new Map<string, Fila>()
+    const noches = new Map<string, Fila>()
+    for (const p of nuevas) {
+      aplicadas.current.add(p.id)
+      try {
+        const c = R.confirmarPropuesta(p, actual, yo, hoy, new Date().toISOString().slice(0, 19))
+        for (const x of c.propuestas ?? []) propuestas.set(x.id, x as unknown as Fila)
+        for (const n of c.noches ?? []) noches.set(n.id, n as unknown as Fila)
+        actual = { ...actual, noches: [...actual.noches.filter((n) => !(c.noches ?? []).some((x) => x.id === n.id)), ...(c.noches ?? [])] }
+      } catch {
+        // Un dato que no se puede aplicar queda para confirmar a mano.
+      }
+    }
+    if (!propuestas.size) return
+    const cambios = { noches: [...noches.values()], propuestas: [...propuestas.values()] }
+    setDatos({ ...actual, propuestas: mezclar(datos.propuestas as unknown as Fila[], cambios.propuestas) as unknown as Datos['propuestas'] })
+    Promise.all([repo.guardar('noches', cambios.noches), repo.guardar('propuestas', cambios.propuestas)]).catch(() => recargar(repo))
+  }, [datos, repo, yo, hoy, setDatos, recargar])
+
   const acciones = useMemo<Acciones>(() => {
     const ahora = () => new Date().toISOString().slice(0, 19)
 

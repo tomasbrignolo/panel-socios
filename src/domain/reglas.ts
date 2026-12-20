@@ -1,5 +1,5 @@
 import { BLOQUES, CAMPOS_FECHA, SECCIONES, TIPOS_PROPUESTA } from './types'
-import type { Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea } from './types'
+import type { Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea, Artista } from './types'
 
 /** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
 export class ErrorRegla extends Error {}
@@ -527,6 +527,27 @@ export function propuestasPendientes(datos: Datos): Propuesta[] {
   return datos.propuestas.filter((p) => p.estado === 'pendiente').sort((a, b) => (a.dichoEl < b.dichoEl ? 1 : -1))
 }
 
+/** "Fulano (@fulano), Mengano" → el line con el Instagram de cada uno, si viene. */
+export function lineDeTexto(valor: string): Artista[] {
+  return valor
+    .split(/\s*[,·]\s*|\s+y\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => {
+      const m = x.match(/^(.*?)\s*\(\s*@?([\w.]+)\s*\)$/)
+      return m && m[1].trim() ? { nombre: m[1].trim(), instagram: `@${m[2]}` } : { nombre: x, instagram: '' }
+    })
+}
+
+const FUENTES_PUBLICAS = ['Web', 'Instagram']
+
+/** Datos de fechas vistos en la web o el Instagram del club, sin dudas: entran solos, nadie los confirma. */
+export function propuestasAutomaticas(datos: Datos): Propuesta[] {
+  return datos.propuestas
+    .filter((p) => p.estado === 'pendiente' && p.tipo === 'dato_fecha' && p.confianza === 'alta' && FUENTES_PUBLICAS.includes(p.dijo))
+    .sort((a, b) => (a.dichoEl < b.dichoEl ? -1 : 1))
+}
+
 function cerrar(p: Propuesta, estado: Propuesta['estado'], quien: string, ahora: string): Propuesta {
   if (p.estado !== 'pendiente') throw new ErrorRegla('Esta propuesta ya fue resuelta.')
   return { ...p, estado, resueltaPor: quien, resueltaEl: ahora }
@@ -581,7 +602,7 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
     const noche = datos.noches.find((n) => n.dia === d.nocheDia) ?? nocheVacia(d.nocheDia)
     let nueva: Noche
     if (d.campo === 'line') {
-      nueva = { ...noche, line: valor.split(/\s*[,·]\s*|\s+y\s+/).filter(Boolean).map((nombre) => ({ nombre, instagram: '' })) }
+      nueva = { ...noche, line: lineDeTexto(valor) }
     } else if (d.campo === 'formato') {
       nueva = { ...noche, formato: valor as Formato }
     } else if (d.campo === 'ingreso') {
