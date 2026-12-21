@@ -96,7 +96,7 @@ Fudo, la app de listas, la web, Instagram y los avisos al celular corren solos e
 - Pasada completa a las 12:20, 18:20 y 22:20.
 - Repaso de la barra a las 14, 16, 20, 0, 2, 4 y 6, solo si esa noche hay fecha en el panel.
 
-La Mac queda solo para los grupos de WhatsApp (`oyente.mjs --solo-whatsapp`), que se leen de la app instalada y no se pueden mudar. Passline sigue a pedido.
+La Mac queda solo para los grupos de WhatsApp (el plist `com.yamandu.oyente` corre `oyente.mjs --solo-whatsapp`; el de Fudo, `com.yamandu.fudo`, queda descargado), que se leen de la app instalada y no se pueden mudar. Passline sigue a pedido.
 
 - **Claves:** viajan en un solo secreto del repositorio, `OYENTE_CLAVES`. Para cargarlo o renovarlo: `bash oyente/claves-para-la-nube.sh` (las copia del llavero al portapapeles sin mostrarlas) y pegar en GitHub → Settings → Secrets and variables → Actions.
 - **El registro es público** (el repositorio lo es): `nube.mjs` solo dice si cada paso anduvo o falló, nunca lo que leyó.
