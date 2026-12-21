@@ -1,5 +1,7 @@
 import type { Datos, Socio, Tabla } from '../domain/types'
 
+export interface LlaveConector { creadaEl: string; ultimaVez: string | null }
+
 export type Fila = { id: string } & Record<string, unknown>
 
 /** Dónde viven los datos. Hay dos: el navegador (para probar) y la base en la nube. */
@@ -29,6 +31,12 @@ export interface Repo {
   abrirComprobante(ruta: string): Promise<string>
   /** Guarda a dónde mandarle los avisos a este socio en este dispositivo. */
   guardarAviso(socioId: string, s: { endpoint: string; p256dh: string; auth: string }): Promise<void>
+  /** Si este socio ya conectó su Claude al panel: desde cuándo y cuándo lo usó por última vez. */
+  llaveConector(): Promise<LlaveConector | null>
+  /** Genera la llave de este socio (la anterior deja de servir) y devuelve la dirección para pegar en Claude. Se ve una sola vez. */
+  nuevaLlaveConector(): Promise<string>
+  /** Corta el acceso del Claude de este socio. */
+  bajaLlaveConector(): Promise<void>
   /** Dónde atiende el asistente y con qué credenciales. Vacío si no está disponible. */
   asistente(): Promise<{ url: string; cabeceras: Record<string, string> } | null>
 }

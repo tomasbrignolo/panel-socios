@@ -124,6 +124,19 @@ export function repoNube(url: string, clave: string): Repo {
       if (error || !data) throw new Error('No se pudo abrir el archivo.')
       return data.signedUrl
     },
+    async llaveConector() {
+      const { data } = await sb.from('llaves_conector').select('creada_el, ultima_vez').is('revocada_el', null).maybeSingle()
+      return data ? { creadaEl: data.creada_el as string, ultimaVez: data.ultima_vez as string | null } : null
+    },
+    async nuevaLlaveConector() {
+      const { data, error } = await sb.rpc('nueva_llave_conector')
+      if (error || typeof data !== 'string') throw new Error('No se pudo generar la conexión. Probá de nuevo.')
+      return `${url}/functions/v1/conector/${data}`
+    },
+    async bajaLlaveConector() {
+      const { error } = await sb.rpc('baja_llave_conector')
+      if (error) throw new Error('No se pudo desconectar. Probá de nuevo.')
+    },
     async asistente() {
       const { data } = await sb.auth.getSession()
       const ficha = data.session?.access_token

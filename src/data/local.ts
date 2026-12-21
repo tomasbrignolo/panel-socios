@@ -1,6 +1,6 @@
 import { generarNoches, tareasDeRutinas } from '../domain/reglas'
 import type { Datos, Tabla } from '../domain/types'
-import type { Fila, Repo } from './repo'
+import type { Fila, LlaveConector, Repo } from './repo'
 import { SOCIOS, datosIniciales } from './seed'
 
 const CLAVE = 'yamandu-panel-v2'
@@ -27,6 +27,7 @@ function leer(almacen: Storage): Guardado | null {
 
 /** Datos en el navegador de quien lo abre. Sirve para probar; no se comparte entre socios. */
 export function repoLocal(almacen: Storage): Repo {
+  let llavePrueba: LlaveConector | null = null
   const oyentes = new Set<() => void>()
   const escribir = (d: Guardado) => almacen.setItem(CLAVE, JSON.stringify(d))
   // En modo de prueba los comprobantes viven solo hasta recargar la página.
@@ -101,6 +102,17 @@ export function repoLocal(almacen: Storage): Repo {
       const u = comprobantes.get(ruta)
       if (!u) throw new Error('En la versión de prueba los comprobantes no se guardan al recargar.')
       return u
+    },
+    // En la versión de prueba la conexión es de mentira: sirve para ver cómo queda la pantalla.
+    async llaveConector() {
+      return llavePrueba
+    },
+    async nuevaLlaveConector() {
+      llavePrueba = { creadaEl: new Date().toISOString(), ultimaVez: null }
+      return 'https://ejemplo.invalid/functions/v1/conector/llave-de-prueba-que-no-abre-nada'
+    },
+    async bajaLlaveConector() {
+      llavePrueba = null
     },
     async asistente() {
       // Solo para probar en la computadora de quien desarrolla.

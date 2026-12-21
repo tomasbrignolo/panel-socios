@@ -38,6 +38,9 @@ interface Acciones {
   /** Guarda el consejo del día para el equipo. Si otro socio ya lo guardó, queda el suyo. */
   guardarConsejo(texto: string): Promise<void>
   asistente(): ReturnType<Repo['asistente']>
+  llaveConector(): ReturnType<Repo['llaveConector']>
+  nuevaLlaveConector(): Promise<string>
+  bajaLlaveConector(): Promise<void>
   entrarComo(id: string): Promise<void>
   ingresar(mail: string, clave: string): Promise<void>
   salir(): Promise<void>
@@ -307,6 +310,14 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         }
       },
       asistente: async () => (repo ? repo.asistente() : null),
+      llaveConector: async () => (repo ? repo.llaveConector() : null),
+      nuevaLlaveConector: async () => {
+        if (!repo) throw new Error('El panel todavía está cargando.')
+        return repo.nuevaLlaveConector()
+      },
+      bajaLlaveConector: async () => {
+        await repo?.bajaLlaveConector()
+      },
       entrarComo: async (id) => {
         if (!repo) return
         await repo.entrarComo(id)

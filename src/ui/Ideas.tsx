@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useDatos } from '../data/useDatos'
 import { fechaCorta, sugerenciasOrdenadas } from '../domain/reglas'
+import { Conector } from './Conector'
 import { ESTADOS_SUGERENCIA, type EstadoSugerencia, type Sugerencia } from '../domain/types'
 import { Inicial, Seccion, Vacio } from './comunes'
 
@@ -77,6 +78,7 @@ export function Ideas() {
           </Seccion>
         )
       })}
+      <Conector />
     </>
   )
 }
