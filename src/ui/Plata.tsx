@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useDatos } from '../data/useDatos'
-import { deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
+import { barraPorMes, deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
 import type { Renglon } from '../domain/reglas'
 import type { Pago } from '../domain/types'
 import { Adjuntos, abrirArchivo } from './Adjuntos'
@@ -86,7 +86,7 @@ const renglones = (l: { nombre: string; monto: number }[]): Renglon[] => l.map((
 
 /** Los números generales del bar: ventas, lo que se va por mes, lo que queda y la deuda por acreedor. */
 function PanelGeneral() {
-  const { datos } = useDatos()
+  const { datos, hoy } = useDatos()
   const foto = [...datos.finanzas].sort((a, b) => (a.dia < b.dia ? 1 : -1))[0]
   if (!foto)
     return (
@@ -98,6 +98,7 @@ function PanelGeneral() {
   const ultima = f.ventas[f.ventas.length - 1]
   const deuda = f.deuda.reduce((n, d) => n + d.total, 0)
   const gasto = f.gastos.reduce((n, g) => n + g.monto, 0)
+  const barra = barraPorMes(datos.fudo, ultima?.mes ?? '')
   return (
     <Seccion titulo="Panel general">
       <p className="nota">Números al {fechaCorta(foto.dia)}{foto.fuente && `, ${foto.fuente}`}. No se actualizan solos: cambian cuando se carga una foto nueva.</p>
@@ -108,6 +109,12 @@ function PanelGeneral() {
         <p><span>En las cuentas</span><b>{corto(f.liquidez)}</b><small>Plata disponible</small></p>
       </div>
       <Barras titulo="Venta neta, mes por mes" filas={f.ventas.map((v) => ({ nombre: nombreMes(v.mes), total: v.neto, cantidad: 1 }))} vacio="Sin ventas cargadas." />
+      {barra.length > 0 && (
+        <>
+          <Barras titulo="Barra según Fudo, los meses que la foto todavía no trae" filas={barra.map((m) => ({ nombre: `${nombreMes(m.mes)} · ${m.noches} ${m.noches === 1 ? 'noche' : 'noches'}${m.mes === hoy.slice(0, 7) ? `, hasta el ${fechaCorta(m.hasta)}` : ''}`, total: m.total, cantidad: 1 }))} vacio="" />
+          <p className="nota">Se actualiza sola desde Fudo. Es solo la barra: no incluye entradas ni sponsors, así que no se compara directo con la venta neta de arriba.</p>
+        </>
+      )}
       <Barras titulo={`Lo que se va por mes · ${corto(gasto)}`} filas={renglones(f.gastos)} vacio="Sin gastos cargados." />
       {f.deuda.map((d) => (
         <Barras key={d.rubro} titulo={`Deuda · ${d.rubro} · ${corto(d.total)}`} filas={renglones(d.items)} vacio="Sin detalle por acreedor." />

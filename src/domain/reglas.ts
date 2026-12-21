@@ -1,5 +1,5 @@
 import { BLOQUES, CAMPOS_FECHA, SECCIONES, TIPOS_PROPUESTA } from './types'
-import type { Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea, Artista } from './types'
+import type { Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, EventoPassline, FotoDatos, FotoFinanzas, RenglonFoto, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea, Artista } from './types'
 
 /** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
 export class ErrorRegla extends Error {}
@@ -985,6 +985,97 @@ export function resumenPlata(pagos: Pago[], hoy: string) {
 }
 
 const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+/** Los abonos del mes ("Yamandu Audio Club - OCTUBRE") no son de una noche puntual. */
+const esAbonoDelMes = (nombre: string) => /^Yamandu Audio Club - [A-ZÁÉÍÓÚ]+$/.test(nombre.trim())
+export const ticketsDeNoche = (dia: string, passline: EventoPassline[]) => passline.filter((e) => e.dia === dia && !esAbonoDelMes(e.nombre))
+
+export interface Facturado {
+  /** Lo vendido en la barra según Fudo; si no hay lectura, lo que se cargó a mano. */
+  barra: number | null
+  /** Tickets vendidos por la web, según Passline. */
+  web: number | null
+  /** Lo vendido en la puerta. Hasta que haya un sistema conectado, es lo que se cargue a mano. */
+  puerta: number | null
+  total: number
+  /** Qué partes no tienen dato: el total no las incluye. */
+  falta: string[]
+}
+
+/** Todo lo que entró en una noche, sumando las tres cajas: barra, tickets por la web y puerta. */
+export function facturadoNoche(n: Noche, d: Pick<Datos, 'fudo' | 'passline'>): Facturado {
+  const fudo = d.fudo.find((f) => f.dia === n.dia)
+  const tickets = ticketsDeNoche(n.dia, d.passline)
+  const barra = fudo ? Number(fudo.total) : n.ventaBarra
+  const web = tickets.length ? tickets.reduce((t, e) => t + Number(e.venta), 0) : null
+  const puerta = n.ventaEntradas
+  const falta = [barra === null && 'barra', web === null && 'tickets por la web', puerta === null && 'puerta'].filter((x): x is string => !!x)
+  return { barra, web, puerta, total: (barra ?? 0) + (web ?? 0) + (puerta ?? 0), falta }
+}
+
+export interface NuevaFoto {
+  dia: string
+  fuente: string
+  deuda: { rubro: string; items: RenglonFoto[] }[]
+  /** Lo que venga en null se mantiene como estaba en la foto anterior. */
+  ventas?: { mes: string; neto: number }[] | null
+  gastos?: RenglonFoto[] | null
+  queda?: number | null
+  liquidez?: number | null
+  futuras?: RenglonFoto[] | null
+}
+
+export const fotoVigente = (d: Datos): FotoFinanzas | undefined => [...d.finanzas].sort((a, b) => (a.dia < b.dia ? 1 : -1))[0]
+export const totalDeuda = (f: FotoDatos) => f.deuda.reduce((n, r) => n + r.total, 0)
+
+/** Los números generales del bar los carga quien lleva las finanzas (o quien administra el panel). */
+export function cargarFoto(n: NuevaFoto, datos: Datos, yo: Socio, hoy: string, ahora: string): FotoFinanzas {
+  if (yo.area !== 'finanzas' && !yo.esAdmin) throw new ErrorRegla('Los números generales de Plata los carga quien lleva las finanzas.')
+  if (n.dia > hoy) throw new ErrorRegla('La fecha de los números no puede ser futura.')
+  const renglones = (l: RenglonFoto[], que: string) =>
+    l.map((x) => {
+      const nombre = String(x?.nombre ?? '').trim()
+      const monto = Math.round(Number(x?.monto))
+      if (!nombre || !Number.isFinite(monto) || monto <= 0) throw new ErrorRegla(`En ${que} hay un renglón sin nombre o sin monto.`)
+      return { nombre, monto }
+    })
+  const deuda = (n.deuda ?? []).map((r) => {
+    const rubro = String(r?.rubro ?? '').trim()
+    if (!rubro) throw new ErrorRegla('Hay un rubro de deuda sin nombre.')
+    const items = renglones(r.items ?? [], `la deuda de ${rubro}`).sort((a, b) => b.monto - a.monto)
+    return { rubro, total: items.reduce((t, i) => t + i.monto, 0), items }
+  })
+  if (!deuda.some((r) => r.items.length)) throw new ErrorRegla('Faltan los renglones de la deuda.')
+  const antes = fotoVigente(datos)?.datos
+  const ventas = n.ventas ? n.ventas.map((v) => ({ mes: String(v.mes), neto: Math.round(Number(v.neto)) })) : (antes?.ventas ?? [])
+  if (ventas.some((v) => !/^\d{4}-\d{2}$/.test(v.mes) || !Number.isFinite(v.neto))) throw new ErrorRegla('Las ventas van por mes, como AAAA-MM, con su monto.')
+  const numero = (v: number | null | undefined, previo: number | undefined) => (v === null || v === undefined ? (previo ?? 0) : Math.round(Number(v)))
+  const datosFoto: FotoDatos = {
+    ventas: [...ventas].sort((a, b) => (a.mes < b.mes ? -1 : 1)),
+    gastos: n.gastos ? renglones(n.gastos, 'los gastos') : (antes?.gastos ?? []),
+    queda: numero(n.queda, antes?.queda),
+    liquidez: numero(n.liquidez, antes?.liquidez),
+    deuda,
+    futuras: n.futuras ? renglones(n.futuras, 'los compromisos que vienen') : (antes?.futuras ?? []),
+  }
+  if (!Number.isFinite(datosFoto.queda) || !Number.isFinite(datosFoto.liquidez)) throw new ErrorRegla('Hay un monto que no es un número.')
+  return { id: `foto-${n.dia}`, dia: n.dia, fuente: n.fuente.trim() || `foto de ${yo.nombre}`, datos: datosFoto, socioId: yo.id, creadoEl: ahora }
+}
+
+/** La barra de cada mes según Fudo, para los meses que la foto de finanzas todavía no trae. Solo barra: sin entradas ni sponsors. */
+export function barraPorMes(fudo: { dia: string; total: number }[], desdeMes: string): { mes: string; total: number; noches: number; hasta: string }[] {
+  const meses = new Map<string, { mes: string; total: number; noches: number; hasta: string }>()
+  for (const v of fudo) {
+    const mes = v.dia.slice(0, 7)
+    if (mes <= desdeMes || !(Number(v.total) > 0)) continue
+    const m = meses.get(mes) ?? { mes, total: 0, noches: 0, hasta: v.dia }
+    m.total += Number(v.total)
+    m.noches++
+    if (v.dia > m.hasta) m.hasta = v.dia
+    meses.set(mes, m)
+  }
+  return [...meses.values()].sort((x, y) => (x.mes < y.mes ? -1 : 1))
+}
+
 export const nombreMes = (mes: string) => `${MESES_LARGOS[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`
 const claveNombre = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 

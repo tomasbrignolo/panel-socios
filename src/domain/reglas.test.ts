@@ -546,3 +546,36 @@ describe('lo publicado completa las fichas solo', () => {
     expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['aviso', 'pago', 'web'])
 })
 })
+
+describe('barra por mes según Fudo', () => {
+  it('suma por mes solo lo posterior a la última venta de la foto', async () => {
+    const { barraPorMes } = await import('./reglas')
+    const fudo = [
+      { dia: '2026-10-31', total: 100 },
+      { dia: '2026-11-07', total: 200 },
+      { dia: '2026-11-28', total: 300 },
+      { dia: '2026-12-20', total: 50 },
+      { dia: '2026-12-21', total: 0 },
+    ]
+    expect(barraPorMes(fudo, '2026-10')).toEqual([
+      { mes: '2026-11', total: 500, noches: 2, hasta: '2026-11-28' },
+      { mes: '2026-12', total: 50, noches: 1, hasta: '2026-12-20' },
+    ])
+  })
+})
+
+describe('lo que se facturó en una noche', () => {
+  it('suma barra, tickets por la web y puerta, y dice qué falta', async () => {
+    const { facturadoNoche, nocheVacia } = await import('./reglas')
+    const n = nocheVacia('2026-12-12')
+    const fudo = [{ dia: '2026-12-12', total: 8000 }] as never
+    const passline = [
+      { dia: '2026-12-12', nombre: 'Sab 12 Dic - Super Club', venta: 1500 },
+      { dia: '2026-12-12', nombre: 'Yamandu Audio Club - DICIEMBRE', venta: 999 },
+    ] as never
+    expect(facturadoNoche(n, { fudo, passline })).toEqual({ barra: 8000, web: 1500, puerta: null, total: 9500, falta: ['puerta'] })
+    expect(facturadoNoche({ ...n, ventaEntradas: 500 }, { fudo, passline })).toMatchObject({ puerta: 500, total: 10000, falta: [] })
+    expect(facturadoNoche({ ...n, ventaBarra: 70 }, { fudo: [], passline: [] })).toEqual({ barra: 70, web: null, puerta: null, total: 70, falta: ['tickets por la web', 'puerta'] })
+  })
+})
+

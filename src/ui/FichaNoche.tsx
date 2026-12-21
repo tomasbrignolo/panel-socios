@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDatos } from '../data/useDatos'
-import { datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche } from '../domain/reglas'
+import { facturadoNoche, ticketsDeNoche, datosFaltantes, fechaLarga, nocheVacia, nombreNoche, porFecha, situacionNoche, tareasDeNoche } from '../domain/reglas'
 import { ESTADOS_NOCHE, FORMATOS, INGRESOS, type EstadoNoche, type Formato, type Ingreso, type Noche } from '../domain/types'
 import { Adjuntos } from './Adjuntos'
 import { FilaTarea, NuevaTarea, Seccion, Vacio, ir } from './comunes'
@@ -43,8 +43,8 @@ export function FichaNoche({ id }: { id: string }) {
   const pasos = guardada ? tareasDeNoche(guardada, datos.tareas).sort(porFecha) : []
   const falta = datosFaltantes(n)
   const barra = datos.fudo.find((f) => f.dia === n.dia)
-  // Los abonos del mes ("Yamandu Audio Club - OCTUBRE") no son de una noche puntual.
-  const tickets = datos.passline.filter((e) => e.dia === n.dia && !/^Yamandu Audio Club - [A-ZÁÉÍÓÚ]+$/.test(e.nombre.trim()))
+  const tickets = ticketsDeNoche(n.dia, datos.passline)
+  const facturado = facturadoNoche(n, datos)
   const entradas = { emitidos: tickets.reduce((t, e) => t + e.emitidos, 0), validados: tickets.reduce((t, e) => t + e.validados, 0), venta: tickets.reduce((t, e) => t + e.venta, 0) }
   const delDia = datos.listas.filter((l) => l.dia === n.dia)
   const publico = { anotados: delDia.reduce((s, l) => s + l.anotados, 0), ingresaron: delDia.reduce((s, l) => s + l.ingresaron, 0), eventos: delDia.map((l) => l.nombre) }
@@ -84,6 +84,18 @@ export function FichaNoche({ id }: { id: string }) {
             : 'Esta fecha no tiene evento en Passline, o todavía no se leyó.'}
         </p>
       </Seccion>
+
+      {pasada && (facturado.barra !== null || facturado.web !== null || facturado.puerta !== null) && (
+        <Seccion titulo="Lo que se facturó">
+          <div className="tablero-cifras">
+            <p className="principal"><span>{facturado.falta.length ? `Total sin ${facturado.falta.join(' ni ')}` : 'Total de la noche'}</span><b>${pesos(facturado.total)}</b><small>Barra + tickets por la web + puerta</small></p>
+            <p><span>Barra</span><b>{facturado.barra === null ? '—' : `$${pesos(facturado.barra)}`}</b><small>{barra ? 'Fudo' : facturado.barra === null ? 'Sin lectura de Fudo' : 'Cargado a mano'}</small></p>
+            <p><span>Tickets por la web</span><b>{facturado.web === null ? '—' : `$${pesos(facturado.web)}`}</b><small>{facturado.web === null ? 'Sin evento en Passline' : 'Passline'}</small></p>
+            <p><span>Puerta</span><b>{facturado.puerta === null ? '—' : `$${pesos(facturado.puerta)}`}</b><small>{facturado.puerta === null ? 'Sin dato: todavía no hay sistema de puerta conectado' : 'Cargado a mano'}</small></p>
+          </div>
+          <p className="nota">Passline no se actualiza solo: muestra la última lectura. Si un número no coincide con lo que pasó, avisale a Yamandú.</p>
+        </Seccion>
+      )}
 
       {barra && (
         <Seccion titulo={pasada ? 'Barra: lo que se vendió' : 'Barra hasta ahora'}>
@@ -185,7 +197,7 @@ export function FichaNoche({ id }: { id: string }) {
           <div className="grilla">
             <label>Asistencia<input inputMode="numeric" value={pesos(n.asistencia)} onChange={(e) => cambiar({ asistencia: numero(e.target.value) })} /></label>
             <label>Venta de barra ($)<input inputMode="numeric" value={pesos(n.ventaBarra)} onChange={(e) => cambiar({ ventaBarra: numero(e.target.value) })} /></label>
-            <label>Venta de entradas ($)<input inputMode="numeric" value={pesos(n.ventaEntradas)} onChange={(e) => cambiar({ ventaEntradas: numero(e.target.value) })} /></label>
+            <label>Venta en puerta ($)<input inputMode="numeric" value={pesos(n.ventaEntradas)} onChange={(e) => cambiar({ ventaEntradas: numero(e.target.value) })} /></label>
             <label>Costo del artista ($)<input inputMode="numeric" value={pesos(n.costoArtista)} onChange={(e) => cambiar({ costoArtista: numero(e.target.value) })} /></label>
           </div>
         )}

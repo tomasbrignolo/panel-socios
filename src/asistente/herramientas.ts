@@ -1,5 +1,5 @@
 import * as R from '../domain/reglas'
-import { BLOQUES, FORMATOS, INGRESOS, SECCIONES, TIPOS_PROPUESTA, type Adjunto, type ArchivoSubido, type Datos, type Decision, type DestinoAdjunto, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Preferencia, type Propuesta, type Recuerdo, type Rutina, type Socio, type Sugerencia, type Tarea } from '../domain/types'
+import { BLOQUES, FORMATOS, INGRESOS, SECCIONES, TIPOS_PROPUESTA, type Adjunto, type ArchivoSubido, type Datos, type FotoFinanzas, type Decision, type DestinoAdjunto, type Formato, type Ingreso, type Noche, type Pago, type PasoPlantilla, type Preferencia, type Propuesta, type Recuerdo, type Rutina, type Socio, type Sugerencia, type Tarea } from '../domain/types'
 
 export interface Entorno {
   datos: Datos
@@ -11,19 +11,26 @@ export interface Entorno {
 }
 
 export interface Resultado {
-  cambios: { plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[]; rutinas?: Rutina[]; preferencias?: Preferencia[]; adjuntos?: Adjunto[] }
+  cambios: { finanzas?: FotoFinanzas[]; plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[]; rutinas?: Rutina[]; preferencias?: Preferencia[]; adjuntos?: Adjunto[] }
   /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
   texto: string
 }
 
 /** Acciones que piden un sí de quien habla antes de ejecutarse. */
 export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>, d: Datos) => string | null> = {
+  cargar_foto_plata: (e, d) => {
+    const rubros = (Array.isArray(e.deuda) ? e.deuda : []) as { items?: { monto?: unknown }[] }[]
+    const total = rubros.reduce((n, r) => n + (Array.isArray(r?.items) ? r.items : []).reduce((m, i) => m + (Number(i?.monto) || 0), 0), 0)
+    const antes = R.fotoVigente(d)
+    return `¿Cargar en Plata los números al ${R.fechaCorta(String(e.dia))}? Deuda total ${plata(total)}${antes ? ` (la foto del ${R.fechaCorta(antes.dia)} decía ${plata(R.totalDeuda(antes.datos))})` : ''}. Lo van a ver los cinco.`
+  },
   cancelar_fecha: (e) => `¿Cancelar la fecha del ${R.fechaCorta(String(e.dia))}? Sus pasos pendientes se descartan.`,
   cambiar_tarea: (e, d) => (e.accion === 'descartar' ? `¿Descartar la tarea "${d.tareas.find((t) => t.id === e.tarea_id)?.titulo ?? ''}"?` : null),
   cambiar_paso: (e, d) =>
     e.accion === 'quitar' ? `¿Quitar "${d.plantilla.find((p) => p.clave === e.paso_clave)?.titulo ?? ''}" de la preparación de todas las fechas? Sus tareas pendientes se descartan; las vencidas quedan para la reunión.` : null,
 }
 
+const plata = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`
 const DIA = /^\d{4}-\d{2}-\d{2}$/
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado']
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -201,6 +208,23 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
       )
       const que = tipo === 'ingreso' ? (estado === 'pendiente' ? 'A cobrar de' : 'Ingreso de') : estado === 'pendiente' ? 'A pagar a' : 'Egreso a'
       return { cambios: { pagos: [p] }, texto: `Cargado en Plata: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''} (id ${p.id}). ${comprobante ? `Con su comprobante: ${comprobante.nombre}.` : 'Sin comprobante.'}` }
+    }
+    case 'cargar_foto_plata': {
+      const antes = R.fotoVigente(datos)
+      const f = R.cargarFoto(
+        { dia: dia(e.dia, 'El día'), fuente: cadena(e.fuente), deuda: (Array.isArray(e.deuda) ? e.deuda : []) as R.NuevaFoto['deuda'], ventas: e.ventas as R.NuevaFoto['ventas'], gastos: e.gastos as R.NuevaFoto['gastos'], queda: e.queda as number | null, liquidez: e.liquidez as number | null, futuras: e.futuras as R.NuevaFoto['futuras'] },
+        datos,
+        yo,
+        hoy,
+        ahora,
+      )
+      const total = R.totalDeuda(f.datos)
+      const diferencia = antes ? total - R.totalDeuda(antes.datos) : 0
+      const contra = !antes ? '' : `; ${diferencia === 0 ? 'igual que' : diferencia < 0 ? `${plata(-diferencia)} menos que` : `${plata(diferencia)} más que`} la foto del ${R.fechaCorta(antes.dia)}`
+      return {
+        cambios: { finanzas: [f] },
+        texto: `Números de Plata cargados al ${R.fechaCorta(f.dia)}: deuda total ${plata(total)} (${f.datos.deuda.map((r) => `${r.rubro} ${plata(r.total)}`).join(', ')})${contra}. Ya lo ven los cinco en Plata.`,
+      }
     }
     case 'adjuntar_archivo': {
       const a = archivo(e.archivo_id)

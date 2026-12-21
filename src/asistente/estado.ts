@@ -126,6 +126,20 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     }
   }
 
+  const foto = R.fotoVigente(d)
+  lineas.push('', `NÚMEROS GENERALES DE PLATA (la foto vigente). Los carga solo quien lleva las finanzas, con cargar_foto_plata, cuando sube su archivo de cierre. ${foto ? `Es del ${foto.dia} (${foto.fuente}); hoy es ${hoy}.` : 'Todavía no hay ninguna cargada.'}`)
+  if (foto) {
+    const f = foto.datos
+    const n = (x: number) => Math.round(x).toLocaleString('es-AR')
+    lineas.push(`- Deuda total: $${n(R.totalDeuda(f))}`)
+    for (const r of f.deuda) lineas.push(`- Deuda · ${r.rubro} $${n(r.total)}: ${r.items.map((i) => `${i.nombre} ${n(i.monto)}`).join('; ')}`)
+    if (f.ventas.length) lineas.push(`- Venta neta por mes (llega hasta ${f.ventas[f.ventas.length - 1].mes}): ${f.ventas.map((v) => `${v.mes} ${n(v.neto)}`).join('; ')}`)
+    lineas.push(`- Se va por mes: ${f.gastos.map((g) => `${g.nombre} ${n(g.monto)}`).join('; ') || 'sin cargar'} · queda por mes ${n(f.queda)} · en las cuentas ${n(f.liquidez)}`)
+    if (f.futuras.length) lineas.push(`- Compromisos que vienen: ${f.futuras.map((g) => `${g.nombre} ${n(g.monto)}`).join('; ')}`)
+    const barra = R.barraPorMes(d.fudo, f.ventas[f.ventas.length - 1]?.mes ?? '')
+    if (barra.length) lineas.push(`- Barra según Fudo en los meses que la foto no trae (solo barra, sin entradas ni sponsors): ${barra.map((m) => `${m.mes} ${n(m.total)} en ${m.noches} noches`).join('; ')}`)
+  }
+
   const ideas = d.sugerencias.filter((s) => s.estado === 'nueva' || s.estado === 'en_curso')
   if (ideas.length) {
     lineas.push('', 'IDEAS PARA EL PANEL, ABIERTAS')

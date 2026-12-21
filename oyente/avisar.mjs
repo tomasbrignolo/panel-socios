@@ -49,8 +49,26 @@ export function armarAvisos({ socios, tareas, propuestas, pagos }, hoy) {
   return avisos
 }
 
+/**
+ * El recordatorio de cerrar los números, para quien lleva las finanzas: los lunes (por el fin de semana)
+ * y la mañana de cada reunión, desde las 10. No sale si la foto de Plata ya se cargó ayer u hoy.
+ * Va aparte de los otros avisos, con su propia marca, para que no se pisen ni se repita.
+ */
+export function avisosDeNumeros({ socios, reuniones = [], ultimaFoto = null }, hoy, hora) {
+  if (hora < 10) return {}
+  const lunes = new Date(`${hoy}T12:00:00Z`).getUTCDay() === 1
+  const reunion = reuniones.some((r) => r.dia === hoy && !r.cerrada)
+  if ((!lunes && !reunion) || (ultimaFoto && ultimaFoto >= sumarDias(hoy, -1))) return {}
+  const cuerpo = reunion
+    ? 'Hoy hay reunión: cerrá los números y subí el archivo al chat de Yamandú, así llegan todos con la plata al día.'
+    : 'Lunes: cerrá los números del fin de semana y subí el archivo al chat de Yamandú.'
+  const avisos = {}
+  for (const s of socios) if (s.area === 'finanzas') avisos[`${s.id}#numeros`] = { titulo: `Yamandú · ${s.nombre}`, cuerpo, ruta: 'plata', etiqueta: `yamandu-numeros-${hoy}` }
+  return avisos
+}
+
 /** Manda los avisos. Cada texto sale una sola vez por día: si nada cambió desde la pasada anterior, no repite. */
-export async function avisar(sb, hoy, { archivoEstado, estado = null, clavePrivada, log = console.log, seco = false, prueba = null }) {
+export async function avisar(sb, hoy, { archivoEstado, estado = null, clavePrivada, log = console.log, seco = false, prueba = null, hora = 12, soloNumeros = false }) {
   const leer = async (tabla, columnas) => {
     const { data, error } = await sb.from(tabla).select(columnas)
     if (error) throw new Error(`No se pudo leer ${tabla}: ${error.message}`)
@@ -63,15 +81,19 @@ export async function avisar(sb, hoy, { archivoEstado, estado = null, clavePriva
     leer('pagos', 'tipo,estado,vence,monto'),
     leer('avisos_push', 'endpoint,socio_id,p256dh,auth'),
   ])
+  // Estas dos son de etapas posteriores: si faltan, los demás avisos salen igual.
+  const reuniones = await leer('reuniones', 'dia,cerrada').catch(() => [])
+  const ultimaFoto = await sb.rpc('dia_ultima_foto').then((r) => (r.error ? null : r.data), () => null)
+  const numeros = avisosDeNumeros({ socios, reuniones, ultimaFoto }, hoy, hora)
   const avisos = prueba
     ? { [prueba]: { titulo: 'Yamandú', cuerpo: 'Prueba de avisos: si ves esto, ya te puedo recordar las cosas acá.', ruta: '', etiqueta: 'yamandu-prueba' } }
-    : armarAvisos({ socios, tareas, propuestas, pagos }, hoy)
+    : { ...(soloNumeros ? {} : armarAvisos({ socios, tareas, propuestas, pagos }, hoy)), ...numeros }
 
   // Qué se mandó hoy, para no repetir el mismo aviso. En la Mac es un archivo; en la nube, `estado` lo guarda en el panel.
   const guardado = estado ? await estado.leer() : existsSync(archivoEstado) ? JSON.parse(readFileSync(archivoEstado, 'utf8')) : {}
   const enviados = guardado.dia === hoy ? guardado.enviados ?? {} : {}
   if (seco) {
-    for (const [id, a] of Object.entries(avisos)) log(`[${id}] ${destinos.filter((d) => d.socio_id === id).length} dispositivos\n${a.cuerpo}`)
+    for (const [id, a] of Object.entries(avisos)) log(`[${id}] ${destinos.filter((d) => d.socio_id === id.split('#')[0]).length} dispositivos\n${a.cuerpo}`)
     return
   }
   // La versión 4 exporta las funciones sueltas, sin "default".
@@ -80,7 +102,7 @@ export async function avisar(sb, hoy, { archivoEstado, estado = null, clavePriva
   let mandados = 0
   for (const [id, a] of Object.entries(avisos)) {
     if (!prueba && enviados[id] === a.cuerpo) continue
-    const suyos = destinos.filter((d) => d.socio_id === id)
+    const suyos = destinos.filter((d) => d.socio_id === id.split('#')[0])
     let llego = false
     for (const d of suyos) {
       try {
@@ -100,13 +122,14 @@ export async function avisar(sb, hoy, { archivoEstado, estado = null, clavePriva
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { conectarPanel, secreto, CARPETA, fechaLocal } = await import('./oyente.mjs')
+  const { conectarPanel, secreto, CARPETA, fechaLocal, horaLocal } = await import('./oyente.mjs')
   const args = process.argv.slice(2)
   const sb = await conectarPanel()
   await avisar(sb, fechaLocal(new Date()), {
     archivoEstado: `${CARPETA}/avisos.json`,
     clavePrivada: args.includes('--seco') ? '' : secreto('vapid'),
     seco: args.includes('--seco'),
+    hora: args.includes('--hora') ? Number(args[args.indexOf('--hora') + 1]) : horaLocal(new Date()),
     prueba: args.includes('--prueba') ? args[args.indexOf('--prueba') + 1] : null,
   })
 }

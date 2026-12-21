@@ -396,6 +396,7 @@ export function aContexto(novedades, tramo, grupo) {
 // ---------- corrida ----------
 
 export const fechaLocal = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Argentina/Cordoba' })
+export const horaLocal = (d) => Number(d.toLocaleTimeString('en-GB', { timeZone: 'America/Argentina/Cordoba', hour: '2-digit', hour12: false }).slice(0, 2))
 
 async function correr() {
   if (REPASO && !desdeArg) throw new Error('El repaso necesita --desde AAAA-MM-DD.')

@@ -8,6 +8,8 @@ on:
     - cron: '20 1,15,21 * * *'
     # Barra a las 14, 16, 20, 0, 2, 4 y 6 (y cinco), solo si hay fecha.
     - cron: '5 3,5,7,9,17,19,23 * * *'
+    # 10:00 de Argentina: el recordatorio de cerrar los números (lunes y días de reunión).
+    - cron: '0 13 * * *'
   workflow_dispatch:
     inputs:
       modo:
@@ -31,7 +33,7 @@ jobs:
       - name: Pasada
         run: node --no-warnings oyente/nube.mjs "$MODO"
         env:
-          MODO: ${{ github.event.inputs.modo || (github.event.schedule == '20 1,15,21 * * *' && 'todo' || 'fudo') }}
+          MODO: ${{ github.event.inputs.modo || (github.event.schedule == '20 1,15,21 * * *' && 'todo' || github.event.schedule == '0 13 * * *' && 'numeros' || 'fudo') }}
           TZ: America/Argentina/Cordoba
           # Un solo secreto con todas las claves: { "panel": …, "fudo-key": …, "fudo-secret": …, "listas": …, "instagram": …, "anthropic": …, "vapid": … }
           OYENTE_CLAVES: ${{ secrets.OYENTE_CLAVES }}

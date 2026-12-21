@@ -5,12 +5,13 @@
 //
 //   node oyente/nube.mjs todo    pasada completa (12, 18 y 22)
 //   node oyente/nube.mjs fudo    repaso de la barra, solo si esta noche hay fecha en el panel
+//   node oyente/nube.mjs numeros solo el recordatorio de cerrar los números (lunes y días de reunión, a las 10)
 //   node oyente/nube.mjs todo --sin-avisos   para probar sin que le suene el celular a nadie
 
 import { tmpdir } from 'node:os'
-import { MODELO, conectarPanel, fechaLocal, secreto } from './oyente.mjs'
+import { MODELO, conectarPanel, fechaLocal, horaLocal, secreto } from './oyente.mjs'
 
-const modo = process.argv[2] === 'fudo' ? 'fudo' : 'todo'
+const modo = ['fudo', 'numeros'].includes(process.argv[2]) ? process.argv[2] : 'todo'
 const callado = () => {}
 // Red de seguridad: si un mensaje de error llegara a traer una clave, sale tapada.
 const CLAVES = Object.values(JSON.parse(process.env.OYENTE_CLAVES ?? '{}')).map(String).filter((c) => c.length > 5)
@@ -42,7 +43,7 @@ const estadoAvisos = {
   },
 }
 
-await paso('Fudo', async () => {
+if (modo !== 'numeros') await paso('Fudo', async () => {
   const { relevarFudo } = await import('./fudo.mjs')
   await relevarFudo({ conectar, apiKey: secreto('fudo-key'), apiSecret: secreto('fudo-secret'), siAbre: modo === 'fudo', log: callado })
 })
@@ -66,8 +67,14 @@ if (modo === 'todo') {
   })
   if (!process.argv.includes('--sin-avisos')) await paso('Avisos', async () => {
     const { avisar } = await import('./avisar.mjs')
-    await avisar(await conectar(), hoy, { estado: estadoAvisos, clavePrivada: secreto('vapid'), log: callado })
+    await avisar(await conectar(), hoy, { estado: estadoAvisos, clavePrivada: secreto('vapid'), log: callado, hora: horaLocal(new Date()) })
   })
 }
+
+if (modo === 'numeros') await paso('Recordatorio de números', async () => {
+  const { avisar } = await import('./avisar.mjs')
+  const ahora = new Date()
+  await avisar(await conectar(), fechaLocal(ahora), { estado: estadoAvisos, clavePrivada: secreto('vapid'), log: callado, hora: horaLocal(ahora), soloNumeros: true })
+})
 
 process.exitCode = fallas ? 1 : 0
