@@ -311,6 +311,20 @@ export interface Preferencia {
   escuchado: TipoPropuesta[]
 }
 
+/** Lo vendido en el bar en una noche, leído de Fudo. Solo sumas. */
+export interface VentaNoche {
+  id: string
+  dia: string
+  ventas: number
+  abiertas: number
+  personas: number
+  total: number
+  cobrado: number
+  medios: { nombre: string; total: number }[]
+  productos: { nombre: string; cantidad: number; total: number }[]
+  leidoEl: string
+}
+
 /** Cuánta gente se anotó en un evento de la app de listas. Solo cantidades. */
 export interface ListaEvento {
   id: string
@@ -357,6 +371,7 @@ export interface Datos {
   listas: ListaEvento[]
   adjuntos: Adjunto[]
   finanzas: FotoFinanzas[]
+  fudo: VentaNoche[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas' | 'fudo'

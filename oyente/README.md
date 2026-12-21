@@ -70,3 +70,21 @@ En cada corrida trae de la app de listas cuántos se anotaron y cuántos ingresa
 - Procesa hasta 350 mensajes por corrida.
 - Los audios transcriptos tienen errores: toda cifra que salga de un audio llega marcada "con dudas".
 - Si WhatsApp cambia su base local en una actualización, el lector puede dejar de funcionar hasta ajustarlo.
+
+## Fudo (ventas del bar)
+
+`fudo.mjs` lee de Fudo lo vendido y guarda en la tabla `fudo` del panel (`supabase/fudo.sql`) solo sumas por noche: ventas, total, cobrado, medios de pago y lo más vendido. Lo vendido hasta las 8 de la mañana cuenta para la noche anterior. Reservas y arqueos de caja no están en la API de Fudo.
+
+En Fudo hace falta la "API Pública General" activa (Administración > Integraciones) y un usuario de API con un rol que solo pueda ver ventas y gastos. Sus dos claves van al llavero:
+
+```bash
+security add-generic-password -U -s yamandu-oyente -a fudo-key -w
+security add-generic-password -U -s yamandu-oyente -a fudo-secret -w
+```
+
+Corre en cada pasada del oyente. Además, `com.yamandu.fudo.plist` lo repasa cada dos horas (14, 16, 20, 0, 2, 4 y 6), y ahí solo lee si esa noche hay fecha armada en el panel.
+
+```bash
+node oyente/fudo.mjs --dias 40   # primera carga
+node oyente/fudo.mjs --seco      # ver qué leería, sin guardar
+```

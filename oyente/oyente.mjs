@@ -470,6 +470,16 @@ async function correr() {
     }
   }
 
+  // Lo vendido en el bar, de Fudo. Si faltan las claves, se saltea.
+  if (!REPASO && !EXPORTAR) {
+    try {
+      const { relevarFudo } = await import('./fudo.mjs')
+      await relevarFudo({ conectar: async () => (sb ??= await conectarPanel()), apiKey: secreto('fudo-key'), apiSecret: secreto('fudo-secret'), seco: SECO, log })
+    } catch (e) {
+      log(`Fudo: no se pudo leer (${e.message}).`)
+    }
+  }
+
   // Los recordatorios al celular salen en cada pasada normal, haya o no mensajes nuevos.
   if (!SECO && !REPASO && !EXPORTAR) {
     try {

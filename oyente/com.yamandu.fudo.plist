@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Repaso de Fudo cada dos horas, además de las pasadas del oyente (12, 18 y 22).
+     Corre todos los días a esas horas, pero solo lee Fudo si esa noche hay fecha armada en el panel.
+     Activar:    cp oyente/com.yamandu.fudo.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.yamandu.fudo.plist
+     Desactivar: launchctl unload ~/Library/LaunchAgents/com.yamandu.fudo.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.yamandu.fudo</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/tomasbrignolo/.nvm/versions/node/v24.22.1/bin/node</string>
+    <string>--no-warnings</string>
+    <string>/Users/tomasbrignolo/Claude/Projects/YAMANDÚ/panel-socios/oyente/fudo.mjs</string>
+    <string>--si-abre</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/tomasbrignolo/Claude/Projects/YAMANDÚ/panel-socios</string>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>14</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>16</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>0</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>2</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>4</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>/Users/tomasbrignolo/Library/Logs/yamandu-oyente.log</string>
+  <key>StandardErrorPath</key><string>/Users/tomasbrignolo/Library/Logs/yamandu-oyente.log</string>
+</dict>
+</plist>

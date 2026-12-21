@@ -42,6 +42,7 @@ export function FichaNoche({ id }: { id: string }) {
   }
   const pasos = guardada ? tareasDeNoche(guardada, datos.tareas).sort(porFecha) : []
   const falta = datosFaltantes(n)
+  const barra = datos.fudo.find((f) => f.dia === n.dia)
   const delDia = datos.listas.filter((l) => l.dia === n.dia)
   const publico = { anotados: delDia.reduce((s, l) => s + l.anotados, 0), ingresaron: delDia.reduce((s, l) => s + l.ingresaron, 0), eventos: delDia.map((l) => l.nombre) }
   const sit = situacionNoche(n, datos.tareas, hoy)
@@ -75,6 +76,20 @@ export function FichaNoche({ id }: { id: string }) {
           {publico.anotados > 0 && !publico.ingresaron && pasada && ' En la puerta no se marcaron los ingresos.'} Los tickets y los QR van a aparecer cuando se conecte Passline.
         </p>
       </Seccion>
+
+      {barra && (
+        <Seccion titulo={pasada ? 'Barra: lo que se vendió' : 'Barra hasta ahora'}>
+          <div className="plata-resumen">
+            <p><span>Vendido</span><b>${pesos(barra.total)}</b></p>
+            <p><span>Cobrado</span><b>${pesos(barra.cobrado)}</b></p>
+            <p><span>Ventas</span><b>{barra.ventas}</b></p>
+            <p><span>Sin cerrar</span><b>{barra.abiertas || '—'}</b></p>
+          </div>
+          {barra.medios.length > 0 && <p className="nota">Cobrado por {barra.medios.map((m) => `${m.nombre} $${pesos(m.total)}`).join(' · ')}.</p>}
+          {barra.productos.length > 0 && <p className="nota">Lo más vendido: {barra.productos.slice(0, 6).map((x) => `${x.nombre} (${x.cantidad})`).join(' · ')}.</p>}
+          <p className="nota">Leído de Fudo el {new Date(`${barra.leidoEl}Z`).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} hs. Lo vendido de madrugada cuenta para esta noche.</p>
+        </Seccion>
+      )}
 
       <Seccion titulo="La noche">
         <div className="grilla">

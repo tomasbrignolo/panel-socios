@@ -5,9 +5,9 @@ import { SOCIOS, datosIniciales } from './seed'
 
 const CLAVE = 'yamandu-panel-v2'
 const CLAVE_YO = 'yamandu-panel-yo'
-const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias', 'listas', 'adjuntos', 'finanzas']
+const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones', 'propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias', 'listas', 'adjuntos', 'finanzas', 'fudo']
 /** Tablas que se sumaron después: si faltan en datos guardados antes, arrancan vacías. */
-const NUEVAS: Tabla[] = ['sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias', 'listas', 'adjuntos', 'finanzas']
+const NUEVAS: Tabla[] = ['sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias', 'listas', 'adjuntos', 'finanzas', 'fudo']
 
 type Guardado = Pick<Datos, Tabla>
 

@@ -78,6 +78,16 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     lineas.push(`- ${n.dia}: ${datos.join(' · ')}${archivos('noche', n.id)}${falta.length ? ` · FALTA: ${falta.join('; ')}` : ''}`)
   }
 
+  const barra = [...d.fudo].sort((x, y) => (x.dia < y.dia ? 1 : -1)).slice(0, 20)
+  if (barra.length) {
+    lineas.push('', 'BARRA (lo vendido en el bar, leído de Fudo; lo de madrugada cuenta para la noche anterior). "Sin cerrar" son mesas o cuentas todavía abiertas')
+    for (const f of barra) {
+      const medios = f.medios.map((m) => `${m.nombre} $${m.total.toLocaleString('es-AR')}`).join(', ')
+      const mas = f.productos.slice(0, 5).map((x) => `${x.nombre} (${x.cantidad})`).join(', ')
+      lineas.push(`- ${f.dia}: vendido $${f.total.toLocaleString('es-AR')} en ${f.ventas} ventas, cobrado $${f.cobrado.toLocaleString('es-AR')}${f.abiertas ? `, ${f.abiertas} sin cerrar` : ''}${medios ? ` · por ${medios}` : ''}${mas ? ` · lo más vendido: ${mas}` : ''}`)
+    }
+  }
+
   const reunion = R.reunionAbierta(d)
   const ultima = R.ultimaCerrada(d)
   lineas.push('', `REUNIÓN: ${reunion ? `hay una abierta del ${reunion.dia}` : 'no hay ninguna abierta'}${ultima ? ` · la última cerrada fue el ${ultima.dia}` : ''}`)

@@ -73,7 +73,7 @@ function nocheCompleta(dia = '2026-12-12'): Noche {
 }
 
 function datos(parcial: Partial<Datos> = {}): Datos {
-  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [], ...parcial }
+  return { socios, tareas: [], noches: [], plantilla, reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [], fudo: [], ...parcial }
 }
 
 describe('fechas', () => {
@@ -476,7 +476,7 @@ describe('quién se ocupa de cada paso', () => {
   ]
   const paso: PasoPlantilla = { clave: 'cobertura', titulo: 'Cobertura de foto y video contratada', responsableId: 'tomas', area: 'comunicacion', dias: -5, formatos: [] }
   const tarea = (x: Partial<Tarea>): Tarea => ({ id: 't1', titulo: 'Cobertura', responsableId: 'tomas', creadorId: 'tomas', area: 'comunicacion', fechaCompromiso: '2026-12-20', estado: 'en_curso', hechaEl: null, nocheId: null, paso: 'cobertura', origen: 'checklist', creadaEl: '2026-12-01T10:00:00', historial: [], ...x })
-  const base = (tareas: Tarea[]): Datos => ({ socios, tareas, noches: [], plantilla: [paso], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [] })
+  const base = (tareas: Tarea[]): Datos => ({ socios, tareas, noches: [], plantilla: [paso], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [], fudo: [] })
   const ahora = '2026-12-04T12:00:00'
 
   it('pasárselo a otro queda pendiente hasta que lo acepte', () => {
@@ -507,7 +507,7 @@ describe('quién se ocupa de cada paso', () => {
 describe('el agente carga plata', () => {
   it('carga un pendiente con vencimiento', () => {
     const yo: Socio = { id: 'tincho', nombre: 'Tincho', area: 'finanzas', esAdmin: false }
-    const datos = { socios: [yo], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [] } as Datos
+    const datos = { socios: [yo], tareas: [], noches: [], plantilla: [], reuniones: [], decisiones: [], propuestas: [], pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [], fudo: [] } as Datos
     const r = ejecutarHerramienta('cargar_movimiento', { tipo: 'egreso', estado: 'pendiente', a_quien: 'Visconti', monto: 1500000, fecha: '2026-12-10', medio: '', nota: 'Cuota' }, { datos, yo, hoy: '2026-12-04', ahora: '2026-12-04T12:00:00' })
     expect(r.cambios.pagos![0]).toMatchObject({ aQuien: 'Visconti', monto: 1500000, estado: 'pendiente', vence: '2026-12-10', tipo: 'egreso' })
   })
