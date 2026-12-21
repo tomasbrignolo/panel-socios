@@ -59,6 +59,11 @@ if (modo === 'todo') {
     const soloFallas = (...x) => /no se pudo/i.test(x.join(' ')) && console.log(`   ${tapar(x.join(' '))}`)
     await relevarPublicado({ conectar, hoy, carpeta: tmpdir(), tokenInstagram: secreto('instagram'), claveClaude: () => secreto('anthropic'), modelo: MODELO, seco: false, mostrar: false, log: soloFallas })
   })
+  // Para que el tablero no junte vencidas de noches que ya pasaron (supabase/orden.sql).
+  await paso('Orden', async () => {
+    const { error } = await (await conectar()).rpc('cerrar_noches_pasadas')
+    if (error) throw new Error(error.message)
+  })
   if (!process.argv.includes('--sin-avisos')) await paso('Avisos', async () => {
     const { avisar } = await import('./avisar.mjs')
     await avisar(await conectar(), hoy, { estado: estadoAvisos, clavePrivada: secreto('vapid'), log: callado })
