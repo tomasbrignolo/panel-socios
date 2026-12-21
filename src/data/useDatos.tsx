@@ -25,6 +25,8 @@ interface Acciones {
   /** Carga un ingreso o egreso, con su comprobante si lo hay. Devuelve si quedó cargado. */
   crearMovimiento(m: R.NuevoMovimiento, archivo: File | null): Promise<boolean>
   cerrarMovimiento(p: Pago): void
+  /** Saca la marca de "sin verificar" de un movimiento que entró solo. */
+  verificarMovimiento(p: Pago): void
   adjuntarComprobante(p: Pago, archivo: File): Promise<void>
   /** Dirección temporal para ver un comprobante. */
   comprobante(p: { comprobante?: string | null }): Promise<string>
@@ -127,7 +129,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
     return () => dejar()
   }, [recargar, avisar])
 
-  // Lo que el asistente leyó sin dudas entra solo al panel. Lo dudoso queda para que lo confirme un socio.
+  // Lo que el asistente escuchó entra solo al panel, también lo dudoso (queda marcado). Solo espera lo que no conviene adivinar.
   const aplicadas = useRef(new Set<string>())
   useEffect(() => {
     if (!repo || !yo) return
@@ -269,6 +271,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         }
       },
       cerrarMovimiento: (p) => intentar(() => guardar({ pagos: filas([R.cerrarMovimiento(p, hoy)]) })),
+      verificarMovimiento: (p) => intentar(() => guardar({ propuestas: filas(R.verificarMovimiento(p, ultimos.current)) })),
       adjuntarComprobante: async (p, archivo) => {
         try {
           if (!repo) return
@@ -297,6 +300,10 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         if (!yo) throw new R.ErrorRegla('Primero entrá al panel.')
         const r = ejecutarHerramienta(nombre, entrada, { datos: ultimos.current, yo, hoy, ahora: ahora(), archivos })
         await guardarYEsperar(r.cambios as Partial<Record<Tabla, Fila[]>>)
+        if (r.quitar?.pagos?.length && repo) {
+          await repo.borrar('pagos', r.quitar.pagos)
+          recargar(repo)
+        }
         return r.texto
       },
       tableroDeFabrica: () => intentar(() => guardar({ preferencias: filas([{ id: yo!.id, inicio: [], secciones: [], escuchado: [] }]) })),

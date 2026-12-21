@@ -548,15 +548,24 @@ function pagoYaCargado(p: Propuesta, datos: Datos): boolean {
   return datos.pagos.some((g) => g.monto === monto && g.tipo === tipo && Math.abs(Date.parse(g.dia) - dia) <= 3 * 86400000)
 }
 
-/** Si una propuesta puede entrar al panel sin que nadie la confirme: lo que se leyó sin dudas. Lo dudoso espera a un socio. */
+/** Desde este monto, un movimiento con dudas no entra solo: se le pregunta a un socio. */
+export const MONTO_QUE_SE_PREGUNTA = 1_000_000
+
+/**
+ * Si una propuesta entra al panel sin que nadie la confirme. Entra casi todo, también lo dudoso:
+ * queda marcado "sin verificar" y cualquier socio lo corrige hablando con Yamandú.
+ * Solo espera a un socio lo que no conviene adivinar.
+ */
 export function entraSola(p: Propuesta, datos: Datos): boolean {
-  if (p.estado !== 'pendiente' || p.confianza !== 'alta') return false
+  if (p.estado !== 'pendiente') return false
   // Cambiar quién se ocupa de un paso lo acepta esa persona; dar por hecha una tarea, quien la tiene.
   if (p.tipo === 'responsable' || p.tipo === 'tarea_cumplida') return false
   if (p.tipo === 'pago') {
     // Plata de otra unidad o un pago que parece repetido lo mira un socio.
     if ((p.datos.unidad || 'yamandu') !== 'yamandu') return false
     if (pagoYaCargado(p, datos)) return false
+    // Plata grande con una duda: mejor preguntar que cargar un número equivocado.
+    if (p.confianza !== 'alta' && Math.round(p.datos.monto ?? 0) >= MONTO_QUE_SE_PREGUNTA) return false
   }
   return true
 }
@@ -1207,4 +1216,176 @@ export function textoLista(datos: Datos, dia: string, hoy: string): string {
   if (ingresaron) return `${anotados} en lista, ${ingresaron} ingresaron`
   // Un cero en una noche que ya pasó es que en la puerta no se marcó, no que no fue nadie.
   return `${anotados} en lista${dia < hoy ? ', ingresos sin marcar' : ''}`
+}
+
+// ---------- corregir lo que quedó mal: cualquier socio, hablando con Yamandú ----------
+
+/** Un movimiento que entró solo desde WhatsApp con una duda y nadie miró todavía. */
+export function sinVerificar(p: Pago, datos: Pick<Datos, 'propuestas'>): boolean {
+  return !!p.propuestaId && datos.propuestas.find((x) => x.id === p.propuestaId)?.confianza === 'a_confirmar'
+}
+
+/** Saca la marca de "sin verificar": alguien lo miró. */
+export function verificarMovimiento(p: Pago, datos: Pick<Datos, 'propuestas'>): Propuesta[] {
+  const origen = p.propuestaId ? datos.propuestas.find((x) => x.id === p.propuestaId) : null
+  return origen && origen.confianza === 'a_confirmar' ? [{ ...origen, confianza: 'alta', duda: '' }] : []
+}
+
+export interface CorreccionMovimiento {
+  monto?: number | null
+  aQuien?: string | null
+  dia?: string | null
+  medio?: string | null
+  tipo?: 'egreso' | 'ingreso' | null
+  estado?: 'hecho' | 'pendiente' | null
+  motivo?: string | null
+}
+
+/** Corrige un movimiento de Plata. Queda anotado quién lo cambió y qué decía antes. */
+export function corregirMovimiento(p: Pago, c: CorreccionMovimiento, yo: Socio, datos: Pick<Datos, 'propuestas'>, hoy: string): { pago: Pago; propuestas: Propuesta[]; que: string } {
+  const n: Pago = { ...p }
+  const que: string[] = []
+  const plata = (x: number) => `$${x.toLocaleString('es-AR')}`
+  if (c.monto != null && Math.round(c.monto) !== p.monto) {
+    if (!(c.monto > 0)) throw new ErrorRegla('El monto tiene que ser mayor que cero.')
+    n.monto = Math.round(c.monto)
+    que.push(`monto ${plata(p.monto)} → ${plata(n.monto)}`)
+  }
+  if (c.aQuien?.trim() && c.aQuien.trim() !== p.aQuien) {
+    n.aQuien = c.aQuien.trim()
+    que.push(`"${p.aQuien}" → "${n.aQuien}"`)
+  }
+  if (c.tipo && c.tipo !== tipoDe(p)) {
+    n.tipo = c.tipo
+    que.push(`pasó a ser ${c.tipo}`)
+  }
+  if (c.estado && c.estado !== estadoDe(p)) {
+    n.estado = c.estado
+    n.vence = c.estado === 'pendiente' ? (c.dia ?? p.vence ?? p.dia) : null
+    que.push(c.estado === 'pendiente' ? 'pasó a pendiente' : 'pasó a hecho')
+  }
+  if (c.dia && /^\d{4}-\d{2}-\d{2}$/.test(c.dia)) {
+    const pendiente = estadoDe(n) === 'pendiente'
+    const antes = pendiente ? (p.vence ?? p.dia) : p.dia
+    if (!pendiente && c.dia > hoy) throw new ErrorRegla('Un movimiento hecho no puede tener fecha futura.')
+    if (c.dia !== antes) que.push(`fecha ${fechaCorta(antes)} → ${fechaCorta(c.dia)}`)
+    if (pendiente) n.vence = c.dia
+    else n.dia = c.dia
+  }
+  if (c.medio != null && c.medio.trim() !== p.medio) {
+    n.medio = c.medio.trim()
+    que.push(`medio: ${n.medio || 'sin dato'}`)
+  }
+  if (!que.length) throw new ErrorRegla('Eso ya figura así. Decime qué hay que cambiar.')
+  const motivo = c.motivo?.trim() ? ` (${c.motivo.trim()})` : ''
+  n.nota = `${p.nota ? `${p.nota} · ` : ''}Corregido por ${yo.nombre} el ${fechaCorta(hoy)}: ${que.join(', ')}${motivo}`.slice(0, 600)
+  return { pago: n, propuestas: verificarMovimiento(p, datos), que: que.join(', ') }
+}
+
+/** Al quitar un movimiento que vino de WhatsApp, su origen queda descartado para que no vuelva a entrar. */
+export function quitarMovimiento(p: Pago, yo: Socio, datos: Pick<Datos, 'propuestas'>, ahora: string): Propuesta[] {
+  const origen = p.propuestaId ? datos.propuestas.find((x) => x.id === p.propuestaId) : null
+  return origen ? [{ ...origen, estado: 'descartada', resueltaPor: yo.id, resueltaEl: ahora }] : []
+}
+
+export interface CorreccionFoto {
+  seccion: 'deuda' | 'ventas' | 'gastos' | 'futuras' | 'queda' | 'liquidez'
+  /** Solo para deuda: Obra, Corrientes, Proveedores… */
+  rubro?: string | null
+  /** El acreedor o el renglón; para ventas, el mes AAAA-MM. */
+  nombre?: string | null
+  /** El monto correcto. Null quita el renglón. */
+  monto: number | null
+  nombreNuevo?: string | null
+}
+
+function ubicar(nombres: string[], buscado: string): number {
+  const b = buscado.trim().toLowerCase()
+  const exacto = nombres.findIndex((x) => x.toLowerCase() === b)
+  if (exacto >= 0) return exacto
+  const parecidos = nombres.map((x, i) => (x.toLowerCase().includes(b) ? i : -1)).filter((i) => i >= 0)
+  if (parecidos.length > 1) throw new ErrorRegla(`Hay más de un renglón que coincide: ${parecidos.map((i) => nombres[i]).join(' / ')}. Decime cuál.`)
+  return parecidos[0] ?? -1
+}
+
+/** Qué cambia en los números generales con una corrección puntual, sin tocar el resto. */
+export function prepararCorreccionFoto(c: CorreccionFoto, datos: Pick<Datos, 'finanzas'>): { datos: FotoDatos; que: string; foto: FotoFinanzas } {
+  const foto = fotoVigente(datos as Datos)
+  if (!foto) throw new ErrorRegla('Todavía no hay números generales cargados en Plata.')
+  const d: FotoDatos = JSON.parse(JSON.stringify(foto.datos))
+  const plata = (x: number) => `$${Math.round(x).toLocaleString('es-AR')}`
+  const monto = c.monto == null ? null : Math.round(Number(c.monto))
+  if (monto != null && !(monto >= 0)) throw new ErrorRegla('El monto no puede ser negativo.')
+  let que = ''
+
+  if (c.seccion === 'queda' || c.seccion === 'liquidez') {
+    if (monto == null) throw new ErrorRegla('Falta el monto correcto.')
+    const rotulo = c.seccion === 'queda' ? 'Lo que queda por mes' : 'Plata en las cuentas'
+    que = `${rotulo}: ${plata(d[c.seccion] ?? 0)} → ${plata(monto)}`
+    d[c.seccion] = monto
+  } else if (c.seccion === 'ventas') {
+    const mes = (c.nombre ?? '').trim()
+    if (!/^\d{4}-\d{2}$/.test(mes)) throw new ErrorRegla('Para la venta decime el mes como AAAA-MM.')
+    const i = d.ventas.findIndex((v) => v.mes === mes)
+    if (monto == null) {
+      if (i < 0) throw new ErrorRegla('Ese mes no está cargado.')
+      que = `Venta neta de ${mes}: se quita (decía ${plata(d.ventas[i].neto)})`
+      d.ventas.splice(i, 1)
+    } else {
+      que = i >= 0 ? `Venta neta de ${mes}: ${plata(d.ventas[i].neto)} → ${plata(monto)}` : `Venta neta de ${mes}: se agrega ${plata(monto)}`
+      if (i >= 0) d.ventas[i].neto = monto
+      else d.ventas.push({ mes, neto: monto })
+      d.ventas.sort((x, y) => (x.mes < y.mes ? -1 : 1))
+    }
+  } else {
+    const nombre = (c.nombre ?? '').trim()
+    if (!nombre) throw new ErrorRegla('Falta decir qué renglón es.')
+    let lista: RenglonFoto[]
+    let donde: string
+    if (c.seccion === 'deuda') {
+      let r = c.rubro?.trim() ? d.deuda.find((x) => x.rubro.toLowerCase() === c.rubro!.trim().toLowerCase()) : undefined
+      if (!r) {
+        const con = d.deuda.filter((x) => ubicar(x.items.map((it) => it.nombre), nombre) >= 0)
+        if (con.length > 1) throw new ErrorRegla(`Ese acreedor figura en más de un rubro (${con.map((x) => x.rubro).join(', ')}). Decime en cuál.`)
+        r = con[0]
+      }
+      if (!r) {
+        if (!c.rubro?.trim() || monto == null) throw new ErrorRegla('No encontré ese acreedor. Para agregarlo decime en qué rubro va (Obra, Corrientes o Proveedores) y el monto.')
+        r = { rubro: c.rubro.trim(), total: 0, items: [] }
+        d.deuda.push(r)
+      }
+      lista = r.items
+      donde = `Deuda · ${r.rubro}`
+    } else {
+      lista = d[c.seccion]
+      donde = c.seccion === 'gastos' ? 'Gastos del mes' : 'Compromisos futuros'
+    }
+    const i = ubicar(lista.map((x) => x.nombre), nombre)
+    if (monto == null || monto === 0) {
+      if (i < 0) throw new ErrorRegla('No encontré ese renglón para quitarlo.')
+      que = `${donde}: se quita "${lista[i].nombre}" (${plata(lista[i].monto)})`
+      lista.splice(i, 1)
+    } else if (i >= 0) {
+      const nuevoNombre = c.nombreNuevo?.trim() || lista[i].nombre
+      que = `${donde}: "${lista[i].nombre}" ${plata(lista[i].monto)} → ${nuevoNombre !== lista[i].nombre ? `"${nuevoNombre}" ` : ''}${plata(monto)}`
+      lista[i] = { nombre: nuevoNombre, monto }
+    } else {
+      que = `${donde}: se agrega "${c.nombreNuevo?.trim() || nombre}" por ${plata(monto)}`
+      lista.push({ nombre: c.nombreNuevo?.trim() || nombre, monto })
+    }
+    if (c.seccion === 'deuda') {
+      d.deuda = d.deuda
+        .map((r) => ({ ...r, items: [...r.items].sort((x, y) => y.monto - x.monto), total: r.items.reduce((t, x) => t + x.monto, 0) }))
+        .filter((r) => r.items.length)
+    }
+  }
+  if (c.seccion === 'deuda') que += `. Deuda total: ${plata(totalDeuda(foto.datos))} → ${plata(totalDeuda(d))}`
+  return { datos: d, que, foto }
+}
+
+/** Corrige un renglón de los números generales de Plata. Lo puede hacer cualquier socio; queda anotado quién y qué. */
+export function corregirFoto(c: CorreccionFoto, datos: Pick<Datos, 'finanzas'>, yo: Socio, ahora: string): { foto: FotoFinanzas; que: string } {
+  const p = prepararCorreccionFoto(c, datos)
+  const correcciones = [...(p.foto.datos.correcciones ?? []), { cuando: ahora, por: yo.id, que: p.que }].slice(-30)
+  return { foto: { ...p.foto, datos: { ...p.datos, correcciones } }, que: p.que }
 }

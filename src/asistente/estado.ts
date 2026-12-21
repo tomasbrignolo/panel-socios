@@ -109,6 +109,17 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   const pendientes = [...R.propuestasPendientes(d)].sort((a, b) => urgente(a.tipo) - urgente(b.tipo) || (a.dichoEl < b.dichoEl ? 1 : -1))
   const escuchado = pendientes.map((p) => `- [${p.id}] ${p.tipo}: ${p.resumen} · lo dijo ${nombre(p.dijo)} el ${p.dichoEl.slice(0, 10)}${p.duda ? ` · duda: ${p.duda}` : ''}`)
 
+  const dudosos = d.pagos.filter((g) => R.sinVerificar(g, d))
+  if (dudosos.length) {
+    lineas.push('', `MOVIMIENTOS SIN VERIFICAR (${dudosos.length}; entraron solos desde WhatsApp con una duda):`)
+    for (const g of dudosos.slice(0, 40)) lineas.push(`- [${g.id}] ${g.dia} ${g.tipo === 'ingreso' ? 'entró de' : 'salió a'} ${g.aQuien} $${g.monto.toLocaleString('es-AR')} · duda: ${d.propuestas.find((x) => x.id === g.propuestaId)?.duda || 'sin detalle'}`)
+  }
+  const corregido = R.fotoVigente(d)?.datos.correcciones ?? []
+  if (corregido.length) {
+    lineas.push('', 'CORRECCIONES A LOS NÚMEROS GENERALES DE PLATA (las últimas):')
+    for (const c of corregido.slice(-8)) lineas.push(`- ${c.cuando.slice(0, 10)} · ${nombre(c.por)}: ${c.que}`)
+  }
+
   if (d.pagos.length) {
     const pend = d.pagos.filter((g) => g.estado === 'pendiente').sort((x, y) => ((x.vence ?? '') < (y.vence ?? '') ? -1 : 1))
     if (pend.length) {

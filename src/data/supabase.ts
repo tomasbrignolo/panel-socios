@@ -108,6 +108,11 @@ export function repoNube(url: string, clave: string): Repo {
       const { error } = await sb.auth.resetPasswordForEmail(mail.trim(), { redirectTo: window.location.origin + window.location.pathname })
       if (error) throw new Error('No se pudo mandar el mail. Esperá unos minutos y probá de nuevo.')
     },
+    async borrar(tabla, ids) {
+      if (!ids.length) return
+      const { error } = await sb.from(tabla).delete().in('id', ids)
+      if (error) throw new Error(error.message)
+    },
     async subirComprobante(archivo, id) {
       const limpio = archivo.name.normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-60)
       const ruta = `${new Date().toISOString().slice(0, 7)}/${id}-${limpio}`

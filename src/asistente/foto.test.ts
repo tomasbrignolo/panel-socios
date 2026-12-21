@@ -89,3 +89,43 @@ describe('recordatorio de cerrar los números', () => {
     expect(Object.keys(avisosDeNumeros({ socios, ultimaFoto: '2026-12-19' }, HOY, 10))).toHaveLength(1)
   })
 })
+
+describe('corregir hablando con Yamandú', () => {
+  const corregir = (quien: string, nombre: string, entrada: unknown, d = base()) => ejecutarHerramienta(nombre, entrada, { datos: d, yo: socio(quien), hoy: HOY, ahora: AHORA })
+  const renglon = { seccion: 'deuda', rubro: null, nombre: 'ejemplo', monto: 650, nombre_nuevo: null }
+  it('cualquier socio corrige un renglón de la deuda; queda anotado y el resto no se toca', () => {
+    const f = corregir('fabri', 'corregir_plata', renglon).cambios.finanzas![0]
+    expect(f).toMatchObject({ id: vieja.id, dia: vieja.dia, socioId: 'tincho' })
+    expect(f.datos.deuda).toEqual([{ rubro: 'Obra', total: 650, items: [{ nombre: 'Ejemplo', monto: 650 }] }])
+    expect(f.datos.ventas).toEqual(vieja.datos.ventas)
+    expect(f.datos.correcciones).toEqual([{ cuando: AHORA, por: 'fabri', que: 'Deuda · Obra: "Ejemplo" $500 → $650. Deuda total: $500 → $650' }])
+    expect(PIDEN_CONFIRMAR.corregir_plata(renglon, base())).toBe('¿Corregir en Plata? Deuda · Obra: "Ejemplo" $500 → $650. Deuda total: $500 → $650. Lo van a ver los cinco.')
+  })
+  it('agrega y quita acreedores, y corrige la venta de un mes', () => {
+    const mas = corregir('berni', 'corregir_plata', { ...renglon, rubro: 'Corrientes', nombre: 'Socio de ejemplo', monto: 300 }).cambios.finanzas![0]
+    expect(mas.datos.deuda.map((r) => [r.rubro, r.total])).toEqual([['Obra', 500], ['Corrientes', 300]])
+    expect(() => corregir('berni', 'corregir_plata', { ...renglon, nombre: 'No existe' })).toThrow('No encontré ese acreedor')
+    const menos = corregir('berni', 'corregir_plata', { ...renglon, monto: null }).cambios.finanzas![0]
+    expect(menos.datos.deuda).toEqual([])
+    const venta = corregir('agustin', 'corregir_plata', { seccion: 'ventas', rubro: null, nombre: '2026-11', monto: 900, nombre_nuevo: null }).cambios.finanzas![0]
+    expect(venta.datos.ventas).toEqual([{ mes: '2026-10', neto: 400 }, { mes: '2026-11', neto: 900 }])
+  })
+  it('un movimiento que entró con dudas se corrige, se da por bueno o se quita', () => {
+    const d0 = base()
+    const origen = { ...d0.propuestas[0], id: 'p_x', tipo: 'pago' as const, confianza: 'a_confirmar' as const, duda: 'No figura la fecha.', estado: 'confirmada' as const }
+    const pago = { ...d0.pagos[0], id: 'g_x', monto: 1000, aQuien: 'Hielo', dia: '2026-12-18', nota: '', propuestaId: 'p_x', tipo: 'egreso' as const, estado: 'hecho' as const }
+    const d = { ...d0, pagos: [pago], propuestas: [origen] }
+    expect(estadoDelPanel(d, HOY)).toContain('MOVIMIENTOS SIN VERIFICAR (1')
+    const nulos = { monto: null, a_quien: null, fecha: null, medio: null, tipo: null, estado: null, motivo: null }
+    const c = corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'corregir', ...nulos, monto: 1500 }, d)
+    expect(c.cambios.pagos![0]).toMatchObject({ monto: 1500, nota: 'Corregido por Fabri el lun 21/12: monto $1.000 → $1.500' })
+    expect(c.cambios.propuestas![0]).toMatchObject({ id: 'p_x', confianza: 'alta', duda: '' })
+    expect(corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'dar_por_bueno', ...nulos }, d).cambios.propuestas![0].confianza).toBe('alta')
+    const q = corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'quitar', ...nulos }, d)
+    expect(q.quitar).toEqual({ pagos: ['g_x'] })
+    expect(q.cambios.propuestas![0]).toMatchObject({ estado: 'descartada', resueltaPor: 'fabri' })
+    expect(PIDEN_CONFIRMAR.corregir_movimiento({ movimiento_id: 'g_x', accion: 'quitar' }, d)).toContain('¿Quitar de Plata el movimiento de Hielo por $1.000')
+    expect(() => corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'corregir', ...nulos }, d)).toThrow('ya figura así')
+  })
+})
+

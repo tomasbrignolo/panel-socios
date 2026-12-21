@@ -102,6 +102,10 @@ function PanelGeneral() {
   return (
     <Seccion titulo="Panel general">
       <p className="nota">Números al {fechaCorta(foto.dia)}{foto.fuente && `, ${foto.fuente}`}. No se actualizan solos: cambian cuando se carga una foto nueva.</p>
+      {!!foto.datos.correcciones?.length && (() => {
+        const c = foto.datos.correcciones!.at(-1)!
+        return <p className="nota">Última corrección, {fechaCorta(c.cuando.slice(0, 10))}, {datos.socios.find((x) => x.id === c.por)?.nombre ?? c.por}: {c.que}.</p>
+      })()}
       <div className="tablero-cifras">
         <p className="principal"><span>Deuda total</span><b className="rojo">{corto(deuda)}</b><small>{f.deuda.map((d) => `${d.rubro} ${corto(d.total)}`).join(' · ')}</small></p>
         {ultima && <p><span>Venta de {nombreMes(ultima.mes)}</span><b>{corto(ultima.neto)}</b><small>Venta neta del mes</small></p>}
@@ -253,6 +257,8 @@ function Fila({ p }: { p: Pago }) {
   const pendiente = estadoDe(p) === 'pendiente'
   const atrasado = pendiente && !!p.vence && p.vence < hoy
   const cargo = datos.socios.find((s) => s.id === p.creadoPor)
+  const origen = p.propuestaId ? datos.propuestas.find((x) => x.id === p.propuestaId) : null
+  const dudoso = origen?.confianza === 'a_confirmar'
 
   const abrir = () => abrirArchivo(() => acciones.comprobante(p), acciones.avisar)
 
@@ -271,8 +277,10 @@ function Fila({ p }: { p: Pago }) {
         {cargo && ` · lo cargó ${cargo.nombre}`}
       </small>
       {p.nota && <p className="nota">{p.nota}</p>}
+      {dudoso && <p className="nota"><b>Sin verificar.</b> {origen?.duda} Si está mal, decíselo a Yamandú y lo corrige.</p>}
       <Adjuntos destino="pago" id={p.id} />
       <div className="renglon">
+        {dudoso && <button className="boton" onClick={() => acciones.verificarMovimiento(p)}>Está bien</button>}
         {pendiente && <button className="boton primario" onClick={() => acciones.cerrarMovimiento(p)}>{ingreso ? 'Ya se cobró' : 'Ya se pagó'}</button>}
         {p.comprobante ? (
           <button className="boton" onClick={abrir}>Ver comprobante</button>

@@ -9,6 +9,8 @@ export interface Repo {
   modo: 'local' | 'nube'
   cargar(hoy: string): Promise<Datos>
   guardar(tabla: Tabla, filas: Fila[]): Promise<void>
+  /** Quita filas. Hoy solo se usa para un movimiento de Plata cargado por error. */
+  borrar(tabla: Tabla, ids: string[]): Promise<void>
   /** Avisa cuando otro socio cambió algo. Devuelve cómo dejar de escuchar. */
   suscribir(alCambiar: () => void): () => void
   sesion(): Promise<Socio | null>

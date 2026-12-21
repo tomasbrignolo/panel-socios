@@ -534,7 +534,7 @@ describe('lo publicado completa las fichas solo', () => {
     ])
   })
 
-  it('lo seguro entra solo y lo dudoso queda para confirmar', () => {
+  it('lo que se escucha entra solo, también lo dudoso; espera solo lo que no conviene adivinar', () => {
     const p = (x: Partial<Propuesta>): Propuesta => ({ id: 'a', tipo: 'dato_fecha', resumen: '', cita: '', dijo: 'Web', dichoEl: '2026-12-19T10:00:00', confianza: 'alta', duda: '', datos: {}, estado: 'pendiente', resueltaPor: null, resueltaEl: null, creadaEl: '', ...x })
     const pago = (id: string, monto: number, extra: object = {}) => p({ id, tipo: 'pago', dijo: 'tincho', datos: { monto, aQuien: 'Proveedor', movimiento: 'egreso', fecha: '2026-12-18', ...extra } })
     const base = datos()
@@ -542,8 +542,9 @@ describe('lo publicado completa las fichas solo', () => {
       p({ id: 'web' }), p({ id: 'duda', confianza: 'a_confirmar' }), p({ id: 'vieja', estado: 'confirmada' }),
       p({ id: 'cumplida', tipo: 'tarea_cumplida' }), p({ id: 'aviso', tipo: 'aviso', dijo: 'tincho' }),
       pago('pago', 9000), pago('repetido', 5000), pago('almas', 7000, { unidad: 'almas' }),
+      { ...pago('pagoDudoso', 80000), confianza: 'a_confirmar' as const }, { ...pago('grandeDudoso', 2500000), confianza: 'a_confirmar' as const }, pago('grandeSeguro', 3000000),
     ] }
-    expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['aviso', 'pago', 'web'])
+    expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['aviso', 'duda', 'grandeSeguro', 'pago', 'pagoDudoso', 'web'])
 })
 })
 

@@ -245,7 +245,7 @@ async function estadoDelPanel(sb, hoy) {
 
 const INSTRUCCIONES = `Sos el asistente de Yamandú Audio Club, un bar y audio club de Paraná con cinco socios amigos: Tomás (comunicación), Fabri (operación), Tincho (finanzas), Berni (mantenimiento y bancos) y Agustín (agenda). Tienen un panel donde cargan tareas, fichas de cada fecha y decisiones, pero hablan todo por un grupo de WhatsApp. Vas a leer un tramo de ese grupo y proponer qué debería quedar anotado en el panel.
 
-Cada propuesta la revisa un socio antes de que entre al panel, así que tu trabajo es no hacerles perder tiempo: pocas propuestas, claras y bien fundadas valen más que muchas dudosas.
+Lo que propongas entra solo al panel, sin que nadie lo confirme: los socios no quieren trabajar en dos lugares. Por eso cada propuesta tiene que estar bien fundada, y cuando falta un dato menor elegís la lectura más probable en vez de frenar.
 
 Qué proponer:
 - tarea_nueva: alguien se compromete a hacer algo, o le pide algo concreto a otro. "responsableId" es quien la tiene que hacer. Poné "fecha" solo si quien la va a hacer dijo para cuándo.
@@ -266,7 +266,7 @@ Cuándo no proponer nada: charla social, chistes, memes, ironías, quejas sin pe
 
 Algunos mensajes traen un adjunto (foto o PDF) que vas a ver después del tramo, rotulado con el número del mensaje. Leelo: suele ser un remito, una factura o un comprobante de pago, y el monto, el proveedor y el vencimiento salen de ahí. La propuesta va atada al número de ese mensaje y la "cita" es una descripción corta del adjunto ("Factura de X por $Y"). Si el adjunto no se lee bien o no queda claro si ya se pagó, va como "a_confirmar". No copies CUIT, CBU, alias, números de cuenta, domicilios ni datos de personas que figuren en el documento.
 
-Cuando algo parece importante pero no estás seguro de si se acordó, de quién es o de cuánto es, proponelo con confianza "a_confirmar" y explicá la duda en una oración. Los audios vienen transcriptos por una máquina y tienen errores, sobre todo en nombres y números: una cifra que sale de un audio va siempre como "a_confirmar".
+La confianza es "alta" por defecto. Que falte la fecha exacta, el medio de pago o el concepto no es motivo de duda: completá con lo más probable (la fecha del mensaje, por ejemplo). Usá "a_confirmar" solo cuando de verdad no se puede saber cuánto es, de quién es, o si pasó; ahí cargá igual tu mejor lectura y explicá la duda en una oración: entra marcado como sin verificar y un socio lo corrige si hace falta. Si creés que es el mismo pago que otro que ya figura, no lo propongas. Los audios vienen transcriptos por una máquina y tienen errores, sobre todo en nombres y números: una cifra que sale de un audio va siempre como "a_confirmar".
 
 En cada propuesta:
 - "mensaje" es el número entre corchetes del mensaje que la origina.

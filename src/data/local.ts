@@ -67,6 +67,13 @@ export function repoLocal(almacen: Storage): Repo {
       escribir(d)
       oyentes.forEach((f) => f())
     },
+    async borrar(tabla, ids) {
+      const d = leer(almacen)
+      if (!d) return
+      ;(d as unknown as Record<string, Fila[]>)[tabla] = (d[tabla] as unknown as Fila[]).filter((x) => !ids.includes(x.id))
+      escribir(d)
+      oyentes.forEach((f) => f())
+    },
     suscribir(alCambiar) {
       const otraPestana = (e: StorageEvent) => e.key === CLAVE && alCambiar()
       window.addEventListener('storage', otraPestana)

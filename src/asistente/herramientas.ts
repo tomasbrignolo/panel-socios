@@ -12,12 +12,26 @@ export interface Entorno {
 
 export interface Resultado {
   cambios: { finanzas?: FotoFinanzas[]; plantilla?: PasoPlantilla[]; tareas?: Tarea[]; noches?: Noche[]; decisiones?: Decision[]; pagos?: Pago[]; propuestas?: Propuesta[]; sugerencias?: Sugerencia[]; memoria?: Recuerdo[]; rutinas?: Rutina[]; preferencias?: Preferencia[]; adjuntos?: Adjunto[] }
+  /** Filas que hay que sacar del panel. */
+  quitar?: { pagos?: string[] }
   /** Lo que se le cuenta al asistente (y al socio) que quedó hecho. */
   texto: string
 }
 
 /** Acciones que piden un sí de quien habla antes de ejecutarse. */
 export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>, d: Datos) => string | null> = {
+  corregir_movimiento: (e, d) => {
+    if (e.accion !== 'quitar') return null
+    const p = d.pagos.find((x) => x.id === e.movimiento_id)
+    return p ? `¿Quitar de Plata el movimiento de ${p.aQuien} por ${plata(p.monto)} del ${R.fechaCorta(p.dia)}? No se puede deshacer.` : null
+  },
+  corregir_plata: (e, d) => {
+    try {
+      return `¿Corregir en Plata? ${R.prepararCorreccionFoto(correccionFoto(e), d).que}. Lo van a ver los cinco.`
+    } catch {
+      return null // el motivo le vuelve al asistente al ejecutarla
+    }
+  },
   cargar_foto_plata: (e, d) => {
     const rubros = (Array.isArray(e.deuda) ? e.deuda : []) as { items?: { monto?: unknown }[] }[]
     const total = rubros.reduce((n, r) => n + (Array.isArray(r?.items) ? r.items : []).reduce((m, i) => m + (Number(i?.monto) || 0), 0), 0)
@@ -209,6 +223,29 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
       const que = tipo === 'ingreso' ? (estado === 'pendiente' ? 'A cobrar de' : 'Ingreso de') : estado === 'pendiente' ? 'A pagar a' : 'Egreso a'
       return { cambios: { pagos: [p] }, texto: `Cargado en Plata: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''} (id ${p.id}). ${comprobante ? `Con su comprobante: ${comprobante.nombre}.` : 'Sin comprobante.'}` }
     }
+    case 'corregir_movimiento': {
+      const p = datos.pagos.find((x) => x.id === e.movimiento_id)
+      if (!p) throw new R.ErrorRegla('No existe un movimiento con ese id.')
+      if (e.accion === 'quitar') {
+        return { cambios: { propuestas: R.quitarMovimiento(p, yo, datos, ahora) }, quitar: { pagos: [p.id] }, texto: `Quitado de Plata: ${p.aQuien} por ${plata(p.monto)}.` }
+      }
+      if (e.accion === 'dar_por_bueno') {
+        const propuestas = R.verificarMovimiento(p, datos)
+        return { cambios: { propuestas }, texto: propuestas.length ? `Listo: ${p.aQuien} por ${plata(p.monto)} quedó verificado.` : 'Ese movimiento ya estaba verificado.' }
+      }
+      const c = R.corregirMovimiento(
+        p,
+        { monto: e.monto == null ? null : Number(e.monto), aQuien: e.a_quien as string | null, dia: e.fecha ? dia(e.fecha, 'La fecha') : null, medio: e.medio as string | null, tipo: e.tipo as 'egreso' | 'ingreso' | null, estado: e.estado as 'hecho' | 'pendiente' | null, motivo: e.motivo as string | null },
+        yo,
+        datos,
+        hoy,
+      )
+      return { cambios: { pagos: [c.pago], propuestas: c.propuestas }, texto: `Corregido en Plata (${c.pago.aQuien}): ${c.que}. Quedó anotado que lo corrigió ${yo.nombre}.` }
+    }
+    case 'corregir_plata': {
+      const c = R.corregirFoto(correccionFoto(e), datos, yo, ahora)
+      return { cambios: { finanzas: [c.foto] }, texto: `Corregido en los números generales de Plata: ${c.que}. Quedó anotado que lo corrigió ${yo.nombre}.` }
+    }
     case 'cargar_foto_plata': {
       const antes = R.fotoVigente(datos)
       const f = R.cargarFoto(
@@ -251,5 +288,15 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
     }
     default:
       throw new R.ErrorRegla('El panel no conoce esa acción.')
+  }
+}
+
+function correccionFoto(e: Record<string, unknown>): R.CorreccionFoto {
+  return {
+    seccion: e.seccion as R.CorreccionFoto['seccion'],
+    rubro: (e.rubro as string | null) ?? null,
+    nombre: (e.nombre as string | null) ?? null,
+    monto: e.monto == null ? null : Number(e.monto),
+    nombreNuevo: (e.nombre_nuevo as string | null) ?? null,
   }
 }

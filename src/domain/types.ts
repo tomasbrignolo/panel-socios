@@ -255,6 +255,8 @@ export interface FotoDatos {
   deuda: { rubro: string; total: number; items: RenglonFoto[] }[]
   /** Compromisos que todavía no vencieron y no están en la deuda. */
   futuras: RenglonFoto[]
+  /** Lo que los socios fueron corrigiendo a mano sobre esta foto. */
+  correcciones?: { cuando: string; por: string; que: string }[]
 }
 
 /** Una foto de las finanzas. La que vale es la de fecha más nueva. */

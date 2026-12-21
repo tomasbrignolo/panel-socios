@@ -165,6 +165,34 @@ export const HERRAMIENTAS = [
     }),
   },
   {
+    name: 'corregir_movimiento',
+    description:
+      'Corrige, quita o da por bueno un movimiento de Plata (un ingreso o egreso con id). La puede usar cualquier socio, sobre cualquier movimiento. "corregir": cambia solo los campos que mandes; el resto va en null. "quitar": el movimiento no existió o está repetido; el panel le pide el sí. "dar_por_bueno": estaba marcado sin verificar y quien habla confirma que está bien.',
+    input_schema: objeto({
+      movimiento_id: { ...texto, description: 'El id entre corchetes del movimiento.' },
+      accion: { type: 'string', enum: ['corregir', 'quitar', 'dar_por_bueno'] },
+      monto: { type: ['number', 'null'], description: 'El monto correcto en pesos, o null si no cambia.' },
+      a_quien: { ...opcional, description: 'A quién se le pagó o de dónde entró, corregido. Null si no cambia.' },
+      fecha: { ...opcional, description: 'AAAA-MM-DD correcta. Null si no cambia.' },
+      medio: { ...opcional, description: 'Medio de pago corregido. Null si no cambia.' },
+      tipo: { type: ['string', 'null'], enum: ['egreso', 'ingreso', null] },
+      estado: { type: ['string', 'null'], enum: ['hecho', 'pendiente', null] },
+      motivo: { ...opcional, description: 'Por qué se corrige, en pocas palabras, si lo dijo.' },
+    }),
+  },
+  {
+    name: 'corregir_plata',
+    description:
+      'Corrige un solo renglón de los números generales de Plata (la foto), sin tocar el resto: el monto de un acreedor, agregar o quitar un acreedor, la venta neta de un mes, un gasto del mes, lo que queda o la plata en las cuentas. La puede usar cualquier socio. El panel le muestra el antes y el después y le pide el sí. Para reemplazar todos los números con un archivo de cierre se usa cargar_foto_plata, no esta.',
+    input_schema: objeto({
+      seccion: { type: 'string', enum: ['deuda', 'ventas', 'gastos', 'futuras', 'queda', 'liquidez'] },
+      rubro: { ...opcional, description: 'Solo para deuda: Obra, Corrientes, Proveedores. Obligatorio si el acreedor es nuevo.' },
+      nombre: { ...opcional, description: 'El acreedor o el renglón como figura en la foto (alcanza una parte del nombre). Para ventas, el mes AAAA-MM. Null para queda y liquidez.' },
+      monto: { type: ['number', 'null'], description: 'El monto correcto en pesos. Null quita el renglón.' },
+      nombre_nuevo: { ...opcional, description: 'Si además hay que cambiarle el nombre o la aclaración. Si no, null.' },
+    }),
+  },
+  {
     name: 'cargar_foto_plata',
     description:
       'Carga en Plata los números generales del bar a una fecha (la "foto"): deuda por acreedor y, si vienen, venta neta por mes, gastos del mes, lo que queda y la plata en las cuentas. Solo funciona si quien habla lleva las finanzas (Tincho) o administra el panel; a cualquier otro el panel se lo rechaza. Usala cuando esa persona sube su archivo de cierre o su tablero de deuda. Antes de usarla contale en pocas líneas qué leíste y qué cambió contra la foto vigente. Mandá todos los renglones de la deuda, no solo los que cambiaron. Lo que el archivo no trae va en null y queda como estaba.',
@@ -262,6 +290,8 @@ Números generales de Plata. En "NÚMEROS GENERALES DE PLATA" tenés la foto vig
 - Si el archivo trae solo deuda, cargá la deuda y decile qué quedó viejo (por ejemplo, que la venta neta llega hasta tal mes) y pedile ese dato para el próximo cierre.
 - Si te manda ese archivo otro socio, no lo cargues: decile que esos números los cierra Tincho y ofrecele avisarle con una tarea.
 - A Tincho: los lunes, pedile el cierre del fin de semana (qué entró, qué se pagó, cómo quedó la deuda) y que suba el archivo acá. El día que hay reunión, lo mismo a la mañana, para que los cinco lleguen con los números al día. Si la foto vigente tiene más de siete días, marcáselo en la apertura con la fecha. No se lo repitas si ya la cargó ese día.
+- Corregir es libre. Cualquier socio que te diga que algo de Plata está mal lo puede corregir hablando con vos, sea o no su área: un movimiento con corregir_movimiento, un renglón de los números generales con corregir_plata. No lo mandes a hablar con Tincho ni le pidas un archivo. Si te falta un dato para corregir (cuál renglón, cuánto es), preguntá solo eso. Queda anotado quién corrigió y qué decía antes, y los cinco lo ven.
+- Lo que escuchás en WhatsApp entra solo al panel, también cuando tenías una duda: esos movimientos figuran en "MOVIMIENTOS SIN VERIFICAR". No le pidas a nadie que los revise uno por uno. Si quien te habla es quien pagó o cobró alguno, o es de su área, y son pocos, preguntale por esos en una sola línea; con su respuesta corregilos o dalos por buenos. Si son muchos, mencioná cuántos hay y seguí con lo que vino a hacer.
 - A cualquiera que pregunte por las ventas de un mes que la foto no trae: usá la barra según Fudo y aclará que es solo barra, sin entradas ni sponsors, y que la venta neta la cierra Tincho.
 
 Memoria de las charlas. Recordás lo que hablás con cada uno. Cuando en una charla aparece algo que conviene saber mañana (un compromiso, una excusa, un dato del negocio, algo que quedó abierto, un consejo que diste y cómo lo tomó), guardalo con recordar en una línea que empiece con el nombre de quien habló. No guardes saludos ni cosas triviales. Esa memoria la compartís con los cinco: si alguien te cuenta algo que no quiere que sepan los demás, avisale que no lo vas a guardar. Usala para no repetirte, para dar seguimiento ("la semana pasada me dijiste que...") y para mejorar tus consejos día a día.
