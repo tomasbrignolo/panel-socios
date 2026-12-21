@@ -88,6 +88,12 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     }
   }
 
+  const entradas = [...d.passline].sort((x, y) => (x.dia < y.dia ? 1 : -1)).slice(0, 25)
+  if (entradas.length) {
+    lineas.push('', 'PASSLINE (tickets por evento; no se actualiza solo, es la última lectura). "Emitidos" incluye cortesías; "validados" son los QR leídos en la puerta; "venta" es lo vendido por la web')
+    for (const e of entradas) lineas.push(`- ${e.dia}: ${e.nombre} · ${e.emitidos} emitidos de ${e.aforo} · ${e.validados} validados · venta $${e.venta.toLocaleString('es-AR')} · leído ${e.leidoEl.slice(0, 10)}`)
+  }
+
   const reunion = R.reunionAbierta(d)
   const ultima = R.ultimaCerrada(d)
   lineas.push('', `REUNIÓN: ${reunion ? `hay una abierta del ${reunion.dia}` : 'no hay ninguna abierta'}${ultima ? ` · la última cerrada fue el ${ultima.dia}` : ''}`)

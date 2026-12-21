@@ -5,7 +5,7 @@ import type { Fila, Repo } from './repo'
 
 const TABLAS: Tabla[] = ['tareas', 'noches', 'plantilla', 'reuniones', 'decisiones']
 /** Tablas de etapas posteriores: si todavía no se cargaron en la base, el panel funciona igual sin ellas. */
-const OPCIONALES: Tabla[] = ['propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias', 'listas', 'adjuntos', 'finanzas', 'fudo']
+const OPCIONALES: Tabla[] = ['propuestas', 'pagos', 'sugerencias', 'memoria', 'consejos', 'rutinas', 'preferencias', 'listas', 'adjuntos', 'finanzas', 'fudo', 'passline']
 
 const aSnake = (k: string) => k.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase())
 const aCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
@@ -47,14 +47,14 @@ export function repoNube(url: string, clave: string): Repo {
   return {
     modo: 'nube',
     async cargar(hoy) {
-      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos, rutinas, preferencias, listas, adjuntos, finanzas, fudo] = await Promise.all([
+      const [socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos, rutinas, preferencias, listas, adjuntos, finanzas, fudo, passline] = await Promise.all([
         leer<Socio & { email?: string }>('socios'),
         ...TABLAS.map((t) => leer<never>(t)),
         ...OPCIONALES.map((t) => leer<never>(t).catch(() => [])),
       ])
       const ORDEN = ['tomas', 'fabri', 'tincho', 'berni', 'agustin']
       socios.sort((x, y) => ORDEN.indexOf(x.id) - ORDEN.indexOf(y.id))
-      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos, rutinas, preferencias, listas, adjuntos, finanzas, fudo } as unknown as Datos
+      const d = { socios, tareas, noches, plantilla, reuniones, decisiones, propuestas, pagos, sugerencias, memoria, consejos, rutinas, preferencias, listas, adjuntos, finanzas, fudo, passline } as unknown as Datos
       const nuevas = generarNoches(hoy, 8, d.noches)
       if (nuevas.length) {
         await guardar('noches', nuevas as unknown as Fila[])

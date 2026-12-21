@@ -311,6 +311,19 @@ export interface Preferencia {
   escuchado: TipoPropuesta[]
 }
 
+/** Tickets de un evento de Passline. "Emitidos" incluye cortesías. Solo cantidades. */
+export interface EventoPassline {
+  id: string
+  dia: string
+  nombre: string
+  emitidos: number
+  aforo: number
+  venta: number
+  validados: number
+  estado: string
+  leidoEl: string
+}
+
 /** Lo vendido en el bar en una noche, leído de Fudo. Solo sumas. */
 export interface VentaNoche {
   id: string
@@ -372,6 +385,7 @@ export interface Datos {
   adjuntos: Adjunto[]
   finanzas: FotoFinanzas[]
   fudo: VentaNoche[]
+  passline: EventoPassline[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas' | 'fudo'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas' | 'fudo' | 'passline'

@@ -43,6 +43,9 @@ export function FichaNoche({ id }: { id: string }) {
   const pasos = guardada ? tareasDeNoche(guardada, datos.tareas).sort(porFecha) : []
   const falta = datosFaltantes(n)
   const barra = datos.fudo.find((f) => f.dia === n.dia)
+  // Los abonos del mes ("Yamandu Audio Club - OCTUBRE") no son de una noche puntual.
+  const tickets = datos.passline.filter((e) => e.dia === n.dia && !/^Yamandu Audio Club - [A-ZÁÉÍÓÚ]+$/.test(e.nombre.trim()))
+  const entradas = { emitidos: tickets.reduce((t, e) => t + e.emitidos, 0), validados: tickets.reduce((t, e) => t + e.validados, 0), venta: tickets.reduce((t, e) => t + e.venta, 0) }
   const delDia = datos.listas.filter((l) => l.dia === n.dia)
   const publico = { anotados: delDia.reduce((s, l) => s + l.anotados, 0), ingresaron: delDia.reduce((s, l) => s + l.ingresaron, 0), eventos: delDia.map((l) => l.nombre) }
   const sit = situacionNoche(n, datos.tareas, hoy)
@@ -68,12 +71,17 @@ export function FichaNoche({ id }: { id: string }) {
         <div className="plata-resumen">
           <p><span>En lista</span><b>{publico.anotados || '—'}</b></p>
           <p><span>Ingresaron por lista</span><b>{publico.ingresaron || '—'}</b></p>
-          <p><span>Tickets vendidos</span><b>—</b></p>
-          <p><span>QR validados</span><b>—</b></p>
+          <p><span>Tickets emitidos</span><b>{entradas.emitidos || '—'}</b></p>
+          <p><span>QR validados</span><b>{tickets.length ? entradas.validados : '—'}</b></p>
         </div>
         <p className="nota">
           {publico.eventos.length ? `Lista: ${publico.eventos.join(' · ')}.` : 'Esta fecha no tiene lista en la app de listas.'}
-          {publico.anotados > 0 && !publico.ingresaron && pasada && ' En la puerta no se marcaron los ingresos.'} Los tickets y los QR van a aparecer cuando se conecte Passline.
+          {publico.anotados > 0 && !publico.ingresaron && pasada && ' En la puerta no se marcaron los ingresos.'}
+        </p>
+        <p className="nota">
+          {tickets.length
+            ? `Passline: ${tickets.map((e) => e.nombre).join(' · ')}. Venta por la web $${pesos(entradas.venta)}. Los tickets emitidos incluyen cortesías. Leído el ${new Date(`${tickets[0].leidoEl}Z`).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })}.`
+            : 'Esta fecha no tiene evento en Passline, o todavía no se leyó.'}
         </p>
       </Seccion>
 
