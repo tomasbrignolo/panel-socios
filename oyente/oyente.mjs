@@ -25,7 +25,7 @@ const GRUPOS = (process.env.OYENTE_GRUPOS ?? 'YAMANDÚ 2581|YMDN Com.|YAMANDO AD
 const WHATSAPP = join(homedir(), 'Library/Group Containers/group.net.whatsapp.WhatsApp.shared')
 export const CARPETA = join(homedir(), 'Library/Application Support/yamandu-oyente')
 const ESTADO = join(CARPETA, 'estado.json')
-const MODELO = 'claude-opus-5-5'
+export const MODELO = 'claude-opus-5-5'
 const MAX_MENSAJES = 350
 // En estos grupos se mandan remitos, facturas y comprobantes: sus fotos y PDF también se leen.
 const GRUPOS_CON_ADJUNTOS = (process.env.OYENTE_ADJUNTOS ?? 'Remitos - Facturas - Pedidos - Yamandu|YAMANDO ADMIN PROJECTS|PAGOS / ADM ALMAS').split('|')
@@ -46,6 +46,8 @@ const desdeArg = args.includes('--desde') ? args[args.indexOf('--desde') + 1] : 
 const EXPORTAR = args.includes('--exportar') ? args[args.indexOf('--exportar') + 1] : null
 // --repaso (con --desde): vuelve a leer desde ese día buscando solo movimientos de plata. No mueve el marcador.
 const REPASO = args.includes('--repaso')
+// --solo-whatsapp: lee los grupos y nada más. Web, Instagram, listas, Fudo y avisos corren en la nube (oyente/nube.mjs).
+const SOLO_WHATSAPP = args.includes('--solo-whatsapp')
 
 // --publicado: solo compara la web e Instagram con el panel y muestra qué propondría, sin cargar nada.
 const MOSTRAR = args.includes('--publicado')
@@ -194,6 +196,12 @@ function bloquesDeAdjuntos(tramo) {
 // ---------- credenciales: solo en el llavero de la Mac ----------
 
 export function secreto(cuenta) {
+  // En la nube no hay llavero: las claves llegan juntas en OYENTE_CLAVES, un JSON { cuenta: clave }.
+  if (process.env.OYENTE_CLAVES) {
+    const clave = JSON.parse(process.env.OYENTE_CLAVES)[cuenta]
+    if (!clave) throw new Error(`Falta "${cuenta}" en OYENTE_CLAVES.`)
+    return String(clave).trim()
+  }
   try {
     return execFileSync('security', ['find-generic-password', '-s', 'yamandu-oyente', '-a', cuenta, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
   } catch {
@@ -202,8 +210,11 @@ export function secreto(cuenta) {
 }
 
 function leerEnv() {
+  // En la Mac, .env.local; en la nube solo está .env.production, que viaja con el repositorio.
+  const archivo = ['../.env.local', '../.env.production'].map((a) => join(AQUI, a)).find((a) => existsSync(a))
+  if (!archivo) return process.env
   const env = {}
-  for (const linea of readFileSync(join(AQUI, '../.env.local'), 'utf8').split('\n')) {
+  for (const linea of readFileSync(archivo, 'utf8').split('\n')) {
     const i = linea.indexOf('=')
     if (i > 0) env[linea.slice(0, i).trim()] = linea.slice(i + 1).trim()
   }
@@ -445,7 +456,7 @@ async function correr() {
   }
 
   // Lo ya publicado en la web y en Instagram, para no dejar abiertas tareas que están hechas.
-  if (!REPASO && !EXPORTAR) {
+  if (!REPASO && !EXPORTAR && !SOLO_WHATSAPP) {
     try {
       const { relevarPublicado } = await import('./publicado.mjs')
       let tokenInstagram = null
@@ -461,7 +472,7 @@ async function correr() {
   if (MOSTRAR) return
 
   // Cuánta gente hay anotada en cada noche, para verlo en el panel.
-  if (!REPASO && !EXPORTAR) {
+  if (!REPASO && !EXPORTAR && !SOLO_WHATSAPP) {
     try {
       const { relevarListas } = await import('./listas.mjs')
       await relevarListas({ conectar: async () => (sb ??= await conectarPanel()), clave: secreto('listas'), seco: SECO, log })
@@ -471,7 +482,7 @@ async function correr() {
   }
 
   // Lo vendido en el bar, de Fudo. Si faltan las claves, se saltea.
-  if (!REPASO && !EXPORTAR) {
+  if (!REPASO && !EXPORTAR && !SOLO_WHATSAPP) {
     try {
       const { relevarFudo } = await import('./fudo.mjs')
       await relevarFudo({ conectar: async () => (sb ??= await conectarPanel()), apiKey: secreto('fudo-key'), apiSecret: secreto('fudo-secret'), seco: SECO, log })
@@ -481,7 +492,7 @@ async function correr() {
   }
 
   // Los recordatorios al celular salen en cada pasada normal, haya o no mensajes nuevos.
-  if (!SECO && !REPASO && !EXPORTAR) {
+  if (!SECO && !REPASO && !EXPORTAR && !SOLO_WHATSAPP) {
     try {
       sb ??= await conectarPanel()
       const { avisar } = await import('./avisar.mjs')

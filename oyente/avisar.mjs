@@ -50,7 +50,7 @@ export function armarAvisos({ socios, tareas, propuestas, pagos }, hoy) {
 }
 
 /** Manda los avisos. Cada texto sale una sola vez por día: si nada cambió desde la pasada anterior, no repite. */
-export async function avisar(sb, hoy, { archivoEstado, clavePrivada, log = console.log, seco = false, prueba = null }) {
+export async function avisar(sb, hoy, { archivoEstado, estado = null, clavePrivada, log = console.log, seco = false, prueba = null }) {
   const leer = async (tabla, columnas) => {
     const { data, error } = await sb.from(tabla).select(columnas)
     if (error) throw new Error(`No se pudo leer ${tabla}: ${error.message}`)
@@ -67,7 +67,8 @@ export async function avisar(sb, hoy, { archivoEstado, clavePrivada, log = conso
     ? { [prueba]: { titulo: 'Yamandú', cuerpo: 'Prueba de avisos: si ves esto, ya te puedo recordar las cosas acá.', ruta: '', etiqueta: 'yamandu-prueba' } }
     : armarAvisos({ socios, tareas, propuestas, pagos }, hoy)
 
-  const guardado = existsSync(archivoEstado) ? JSON.parse(readFileSync(archivoEstado, 'utf8')) : {}
+  // Qué se mandó hoy, para no repetir el mismo aviso. En la Mac es un archivo; en la nube, `estado` lo guarda en el panel.
+  const guardado = estado ? await estado.leer() : existsSync(archivoEstado) ? JSON.parse(readFileSync(archivoEstado, 'utf8')) : {}
   const enviados = guardado.dia === hoy ? guardado.enviados ?? {} : {}
   if (seco) {
     for (const [id, a] of Object.entries(avisos)) log(`[${id}] ${destinos.filter((d) => d.socio_id === id).length} dispositivos\n${a.cuerpo}`)
@@ -94,7 +95,7 @@ export async function avisar(sb, hoy, { archivoEstado, clavePrivada, log = conso
     }
     if (llego && !prueba) enviados[id] = a.cuerpo
   }
-  if (!prueba) writeFileSync(archivoEstado, JSON.stringify({ dia: hoy, enviados }))
+  if (!prueba) estado ? await estado.guardar({ dia: hoy, enviados }) : writeFileSync(archivoEstado, JSON.stringify({ dia: hoy, enviados }))
   log(`Avisos: ${mandados} enviados a ${Object.keys(avisos).length} socios con pendientes (${destinos.length} dispositivos registrados).`)
 }
 

@@ -88,3 +88,18 @@ Corre en cada pasada del oyente. Además, `com.yamandu.fudo.plist` lo repasa cad
 node oyente/fudo.mjs --dias 40   # primera carga
 node oyente/fudo.mjs --seco      # ver qué leería, sin guardar
 ```
+
+## En la nube (lo que no necesita la Mac)
+
+Fudo, la app de listas, la web, Instagram y los avisos al celular corren solos en GitHub (`.github/workflows/oyente.yml` → `oyente/nube.mjs`), esté o no prendida la Mac:
+
+- Pasada completa a las 12:20, 18:20 y 22:20.
+- Repaso de la barra a las 14, 16, 20, 0, 2, 4 y 6, solo si esa noche hay fecha en el panel.
+
+La Mac queda solo para los grupos de WhatsApp (`oyente.mjs --solo-whatsapp`), que se leen de la app instalada y no se pueden mudar. Passline sigue a pedido.
+
+- **Claves:** viajan en un solo secreto del repositorio, `OYENTE_CLAVES`. Para cargarlo o renovarlo: `bash oyente/claves-para-la-nube.sh` (las copia del llavero al portapapeles sin mostrarlas) y pegar en GitHub → Settings → Secrets and variables → Actions.
+- **El registro es público** (el repositorio lo es): `nube.mjs` solo dice si cada paso anduvo o falló, nunca lo que leyó.
+- **Avisos sin repetir:** qué se avisó hoy se guarda en la tabla `estado_oyente` del panel (`supabase/estado_oyente.sql`).
+- **Probar a mano:** en GitHub → Actions → "Oyente en la nube" → Run workflow. En la Mac: `node oyente/nube.mjs todo --sin-avisos`.
+- GitHub puede atrasar unos minutos cada pasada, y pausa las tareas programadas si el repositorio pasa 60 días sin cambios (avisa por mail y se reactiva con un clic).
