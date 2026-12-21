@@ -534,9 +534,15 @@ describe('lo publicado completa las fichas solo', () => {
     ])
   })
 
-  it('solo entra solo lo visto en la web o en Instagram y sin dudas', () => {
+  it('lo seguro entra solo y lo dudoso queda para confirmar', () => {
     const p = (x: Partial<Propuesta>): Propuesta => ({ id: 'a', tipo: 'dato_fecha', resumen: '', cita: '', dijo: 'Web', dichoEl: '2026-12-19T10:00:00', confianza: 'alta', duda: '', datos: {}, estado: 'pendiente', resueltaPor: null, resueltaEl: null, creadaEl: '', ...x })
-    const d = datos({ propuestas: [p({ id: 'web' }), p({ id: 'ig', dijo: 'Instagram' }), p({ id: 'duda', confianza: 'a_confirmar' }), p({ id: 'socio', dijo: 'tincho' }), p({ id: 'pago', tipo: 'pago' }), p({ id: 'vieja', estado: 'confirmada' })] })
-    expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['ig', 'web'])
-  })
+    const pago = (id: string, monto: number, extra: object = {}) => p({ id, tipo: 'pago', dijo: 'tincho', datos: { monto, aQuien: 'Proveedor', movimiento: 'egreso', fecha: '2026-12-18', ...extra } })
+    const base = datos()
+    const d = { ...base, pagos: [{ ...base.pagos[0], monto: 5000, tipo: 'egreso' as const, dia: '2026-12-17' }], propuestas: [
+      p({ id: 'web' }), p({ id: 'duda', confianza: 'a_confirmar' }), p({ id: 'vieja', estado: 'confirmada' }),
+      p({ id: 'cumplida', tipo: 'tarea_cumplida' }), p({ id: 'aviso', tipo: 'aviso', dijo: 'tincho' }),
+      pago('pago', 9000), pago('repetido', 5000), pago('almas', 7000, { unidad: 'almas' }),
+    ] }
+    expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['aviso', 'pago', 'web'])
+})
 })

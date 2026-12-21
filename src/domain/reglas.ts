@@ -539,13 +539,31 @@ export function lineDeTexto(valor: string): Artista[] {
     })
 }
 
-const FUENTES_PUBLICAS = ['Web', 'Instagram']
+/** Un pago que ya figura en Plata (mismo monto y sentido, con hasta tres días de diferencia): no se carga dos veces solo. */
+function pagoYaCargado(p: Propuesta, datos: Datos): boolean {
+  const d = p.datos
+  const monto = Math.round(d.monto ?? 0)
+  const tipo = d.movimiento === 'ingreso' ? 'ingreso' : 'egreso'
+  const dia = Date.parse(d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha) ? d.fecha : p.dichoEl.slice(0, 10))
+  return datos.pagos.some((g) => g.monto === monto && g.tipo === tipo && Math.abs(Date.parse(g.dia) - dia) <= 3 * 86400000)
+}
 
-/** Datos de fechas vistos en la web o el Instagram del club, sin dudas: entran solos, nadie los confirma. */
+/** Si una propuesta puede entrar al panel sin que nadie la confirme: lo que se leyó sin dudas. Lo dudoso espera a un socio. */
+export function entraSola(p: Propuesta, datos: Datos): boolean {
+  if (p.estado !== 'pendiente' || p.confianza !== 'alta') return false
+  // Cambiar quién se ocupa de un paso lo acepta esa persona; dar por hecha una tarea, quien la tiene.
+  if (p.tipo === 'responsable' || p.tipo === 'tarea_cumplida') return false
+  if (p.tipo === 'pago') {
+    // Plata de otra unidad o un pago que parece repetido lo mira un socio.
+    if ((p.datos.unidad || 'yamandu') !== 'yamandu') return false
+    if (pagoYaCargado(p, datos)) return false
+  }
+  return true
+}
+
+/** Las que pueden entrar solas, de la más vieja a la más nueva. */
 export function propuestasAutomaticas(datos: Datos): Propuesta[] {
-  return datos.propuestas
-    .filter((p) => p.estado === 'pendiente' && p.tipo === 'dato_fecha' && p.confianza === 'alta' && FUENTES_PUBLICAS.includes(p.dijo))
-    .sort((a, b) => (a.dichoEl < b.dichoEl ? -1 : 1))
+  return datos.propuestas.filter((p) => entraSola(p, datos)).sort((a, b) => (a.dichoEl < b.dichoEl ? -1 : 1))
 }
 
 function cerrar(p: Propuesta, estado: Propuesta['estado'], quien: string, ahora: string): Propuesta {
