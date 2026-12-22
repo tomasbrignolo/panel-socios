@@ -111,7 +111,7 @@ function PlataQueViene() {
     .filter((p) => p.estado === 'pendiente' && (!p.vence || p.vence <= hasta))
     .sort((a, b) => ((a.vence ?? '9') < (b.vence ?? '9') ? -1 : 1))
   return (
-    <Seccion titulo="Pagos y cobros que vienen" extra={<button className="enlace" onClick={() => ir('/plata')}>Ver Plata</button>}>
+    <Seccion titulo="Pagos y cobros que vienen" extra={<button className="enlace" onClick={() => ir('/plata')}>Ver Finanzas</button>}>
       {vienen.length === 0 ? (
         <Vacio>Nada para pagar ni cobrar en las próximas dos semanas.</Vacio>
       ) : (

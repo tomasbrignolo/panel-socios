@@ -301,7 +301,7 @@ export const BLOQUES = {
 } as const
 export type Bloque = keyof typeof BLOQUES
 
-export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Plata', ideas: 'Ideas' } as const
+export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Finanzas', ideas: 'Ideas' } as const
 export type SeccionPanel = keyof typeof SECCIONES
 
 /** Cómo ve el panel cada socio. Una lista vacía quiere decir "como viene de fábrica". */

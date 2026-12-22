@@ -22,7 +22,7 @@ const base = (): Datos => ({ ...datosIniciales(HOY), finanzas: [vieja], fudo: []
 const cierre = { dia: HOY, fuente: 'cierre de ejemplo', deuda: [{ rubro: 'Obra', items: [{ nombre: 'Chico', monto: 100 }, { nombre: 'Grande', monto: 300 }] }, { rubro: 'Proveedores', items: [{ nombre: 'Hielo', monto: 50 }] }], ventas: null, gastos: null, queda: null, liquidez: null, futuras: null }
 const cargar = (quien: string, entrada: unknown = cierre, d = base()) => ejecutarHerramienta('cargar_foto_plata', entrada, { datos: d, yo: socio(quien), hoy: HOY, ahora: AHORA })
 
-describe('cargar la foto de Plata desde la charla', () => {
+describe('cargar la foto de Finanzas desde la charla', () => {
   it('la carga quien lleva las finanzas: suma los rubros y mantiene lo que el archivo no trae', () => {
     const r = cargar('tincho')
     const f = r.cambios.finanzas![0]
@@ -50,12 +50,12 @@ describe('cargar la foto de Plata desde la charla', () => {
     expect(() => cargar('tincho', { ...cierre, dia: '2026-12-22' })).toThrow('futura')
   })
   it('antes de cargar pide el sí mostrando el total nuevo y el anterior', () => {
-    expect(PIDEN_CONFIRMAR.cargar_foto_plata(cierre, base())).toBe('¿Cargar en Plata los números al lun 21/12? Deuda total $450 (la foto del mié 18/11 decía $500). Lo van a ver los cinco.')
+    expect(PIDEN_CONFIRMAR.cargar_foto_plata(cierre, base())).toBe('¿Cargar en Finanzas los números al lun 21/12? Deuda total $450 (la foto del mié 18/11 decía $500). Lo van a ver los cinco.')
   })
   it('Yamandú ve la foto vigente y la barra de los meses que le faltan', () => {
     const d = { ...base(), fudo: [{ id: 'f1', dia: '2026-11-07', ventas: 3, abiertas: 0, personas: 3, total: 1000, cobrado: 1000, medios: [], productos: [], leidoEl: '2026-11-08T10:00:00' }] } as unknown as Datos
     const e = estadoDelPanel(d, HOY)
-    expect(e).toContain('NÚMEROS GENERALES DE PLATA')
+    expect(e).toContain('NÚMEROS GENERALES DE FINANZAS')
     expect(e).toContain('Es del 2026-11-18')
     expect(e).toContain('Deuda · Obra $500: Ejemplo 500')
     expect(e).toContain('2026-11 1.000 en 1 noches')
@@ -99,7 +99,7 @@ describe('corregir hablando con Yamandú', () => {
     expect(f.datos.deuda).toEqual([{ rubro: 'Obra', total: 650, items: [{ nombre: 'Ejemplo', monto: 650 }] }])
     expect(f.datos.ventas).toEqual(vieja.datos.ventas)
     expect(f.datos.correcciones).toEqual([{ cuando: AHORA, por: 'fabri', que: 'Deuda · Obra: "Ejemplo" $500 → $650. Deuda total: $500 → $650' }])
-    expect(PIDEN_CONFIRMAR.corregir_plata(renglon, base())).toBe('¿Corregir en Plata? Deuda · Obra: "Ejemplo" $500 → $650. Deuda total: $500 → $650. Lo van a ver los cinco.')
+    expect(PIDEN_CONFIRMAR.corregir_plata(renglon, base())).toBe('¿Corregir en Finanzas? Deuda · Obra: "Ejemplo" $500 → $650. Deuda total: $500 → $650. Lo van a ver los cinco.')
   })
   it('agrega y quita acreedores, y corrige la venta de un mes', () => {
     const mas = corregir('berni', 'corregir_plata', { ...renglon, rubro: 'Corrientes', nombre: 'Socio de ejemplo', monto: 300 }).cambios.finanzas![0]
@@ -124,7 +124,7 @@ describe('corregir hablando con Yamandú', () => {
     const q = corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'quitar', ...nulos }, d)
     expect(q.quitar).toEqual({ pagos: ['g_x'] })
     expect(q.cambios.propuestas![0]).toMatchObject({ estado: 'descartada', resueltaPor: 'fabri' })
-    expect(PIDEN_CONFIRMAR.corregir_movimiento({ movimiento_id: 'g_x', accion: 'quitar' }, d)).toContain('¿Quitar de Plata el movimiento de Hielo por $1.000')
+    expect(PIDEN_CONFIRMAR.corregir_movimiento({ movimiento_id: 'g_x', accion: 'quitar' }, d)).toContain('¿Quitar de Finanzas el movimiento de Hielo por $1.000')
     expect(() => corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'corregir', ...nulos }, d)).toThrow('ya figura así')
   })
 })

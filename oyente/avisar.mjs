@@ -40,7 +40,7 @@ export function armarAvisos({ socios, tareas, propuestas, pagos }, hoy) {
     if (s.area === 'finanzas') {
       const atrasados = pagos.filter((g) => g.estado === 'pendiente' && (g.tipo ?? 'egreso') === 'egreso' && g.vence && g.vence <= hoy)
       if (atrasados.length) {
-        lineas.push(`Plata: ${atrasados.length === 1 ? 'hay 1 pago que vence hoy o ya venció' : `hay ${atrasados.length} pagos que vencen hoy o ya vencieron`}, por ${pesos(atrasados.reduce((n, g) => n + Number(g.monto), 0))}.`)
+        lineas.push(`Finanzas: ${atrasados.length === 1 ? 'hay 1 pago que vence hoy o ya venció' : `hay ${atrasados.length} pagos que vencen hoy o ya vencieron`}, por ${pesos(atrasados.reduce((n, g) => n + Number(g.monto), 0))}.`)
         if (lineas.length === 1) ruta = 'plata'
       }
     }
@@ -51,7 +51,7 @@ export function armarAvisos({ socios, tareas, propuestas, pagos }, hoy) {
 
 /**
  * El recordatorio de cerrar los números, para quien lleva las finanzas: los lunes (por el fin de semana)
- * y la mañana de cada reunión, desde las 10. No sale si la foto de Plata ya se cargó ayer u hoy.
+ * y la mañana de cada reunión, desde las 10. No sale si la foto de Finanzas ya se cargó ayer u hoy.
  * Va aparte de los otros avisos, con su propia marca, para que no se pisen ni se repita.
  */
 export function avisosDeNumeros({ socios, reuniones = [], ultimaFoto = null }, hoy, hora) {

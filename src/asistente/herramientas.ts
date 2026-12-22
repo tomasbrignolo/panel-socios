@@ -23,11 +23,11 @@ export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>, d: Dat
   corregir_movimiento: (e, d) => {
     if (e.accion !== 'quitar') return null
     const p = d.pagos.find((x) => x.id === e.movimiento_id)
-    return p ? `¿Quitar de Plata el movimiento de ${p.aQuien} por ${plata(p.monto)} del ${R.fechaCorta(p.dia)}? No se puede deshacer.` : null
+    return p ? `¿Quitar de Finanzas el movimiento de ${p.aQuien} por ${plata(p.monto)} del ${R.fechaCorta(p.dia)}? No se puede deshacer.` : null
   },
   corregir_plata: (e, d) => {
     try {
-      return `¿Corregir en Plata? ${R.prepararCorreccionFoto(correccionFoto(e), d).que}. Lo van a ver los cinco.`
+      return `¿Corregir en Finanzas? ${R.prepararCorreccionFoto(correccionFoto(e), d).que}. Lo van a ver los cinco.`
     } catch {
       return null // el motivo le vuelve al asistente al ejecutarla
     }
@@ -36,7 +36,7 @@ export const PIDEN_CONFIRMAR: Record<string, (e: Record<string, unknown>, d: Dat
     const rubros = (Array.isArray(e.deuda) ? e.deuda : []) as { items?: { monto?: unknown }[] }[]
     const total = rubros.reduce((n, r) => n + (Array.isArray(r?.items) ? r.items : []).reduce((m, i) => m + (Number(i?.monto) || 0), 0), 0)
     const antes = R.fotoVigente(d)
-    return `¿Cargar en Plata los números al ${R.fechaCorta(String(e.dia))}? Deuda total ${plata(total)}${antes ? ` (la foto del ${R.fechaCorta(antes.dia)} decía ${plata(R.totalDeuda(antes.datos))})` : ''}. Lo van a ver los cinco.`
+    return `¿Cargar en Finanzas los números al ${R.fechaCorta(String(e.dia))}? Deuda total ${plata(total)}${antes ? ` (la foto del ${R.fechaCorta(antes.dia)} decía ${plata(R.totalDeuda(antes.datos))})` : ''}. Lo van a ver los cinco.`
   },
   cancelar_fecha: (e) => `¿Cancelar la fecha del ${R.fechaCorta(String(e.dia))}? Sus pasos pendientes se descartan.`,
   cambiar_tarea: (e, d) => (e.accion === 'descartar' ? `¿Descartar la tarea "${d.tareas.find((t) => t.id === e.tarea_id)?.titulo ?? ''}"?` : null),
@@ -221,13 +221,13 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
         hoy,
       )
       const que = tipo === 'ingreso' ? (estado === 'pendiente' ? 'A cobrar de' : 'Ingreso de') : estado === 'pendiente' ? 'A pagar a' : 'Egreso a'
-      return { cambios: { pagos: [p] }, texto: `Cargado en Plata: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''} (id ${p.id}). ${comprobante ? `Con su comprobante: ${comprobante.nombre}.` : 'Sin comprobante.'}` }
+      return { cambios: { pagos: [p] }, texto: `Cargado en Finanzas: ${que} ${p.aQuien} por $${p.monto.toLocaleString('es-AR')}${estado === 'pendiente' ? `, para el ${R.fechaCorta(fecha)}` : ''} (id ${p.id}). ${comprobante ? `Con su comprobante: ${comprobante.nombre}.` : 'Sin comprobante.'}` }
     }
     case 'corregir_movimiento': {
       const p = datos.pagos.find((x) => x.id === e.movimiento_id)
       if (!p) throw new R.ErrorRegla('No existe un movimiento con ese id.')
       if (e.accion === 'quitar') {
-        return { cambios: { propuestas: R.quitarMovimiento(p, yo, datos, ahora) }, quitar: { pagos: [p.id] }, texto: `Quitado de Plata: ${p.aQuien} por ${plata(p.monto)}.` }
+        return { cambios: { propuestas: R.quitarMovimiento(p, yo, datos, ahora) }, quitar: { pagos: [p.id] }, texto: `Quitado de Finanzas: ${p.aQuien} por ${plata(p.monto)}.` }
       }
       if (e.accion === 'dar_por_bueno') {
         const propuestas = R.verificarMovimiento(p, datos)
@@ -240,11 +240,11 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
         datos,
         hoy,
       )
-      return { cambios: { pagos: [c.pago], propuestas: c.propuestas }, texto: `Corregido en Plata (${c.pago.aQuien}): ${c.que}. Quedó anotado que lo corrigió ${yo.nombre}.` }
+      return { cambios: { pagos: [c.pago], propuestas: c.propuestas }, texto: `Corregido en Finanzas (${c.pago.aQuien}): ${c.que}. Quedó anotado que lo corrigió ${yo.nombre}.` }
     }
     case 'corregir_plata': {
       const c = R.corregirFoto(correccionFoto(e), datos, yo, ahora)
-      return { cambios: { finanzas: [c.foto] }, texto: `Corregido en los números generales de Plata: ${c.que}. Quedó anotado que lo corrigió ${yo.nombre}.` }
+      return { cambios: { finanzas: [c.foto] }, texto: `Corregido en los números generales de Finanzas: ${c.que}. Quedó anotado que lo corrigió ${yo.nombre}.` }
     }
     case 'cargar_foto_plata': {
       const antes = R.fotoVigente(datos)
@@ -260,7 +260,7 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
       const contra = !antes ? '' : `; ${diferencia === 0 ? 'igual que' : diferencia < 0 ? `${plata(-diferencia)} menos que` : `${plata(diferencia)} más que`} la foto del ${R.fechaCorta(antes.dia)}`
       return {
         cambios: { finanzas: [f] },
-        texto: `Números de Plata cargados al ${R.fechaCorta(f.dia)}: deuda total ${plata(total)} (${f.datos.deuda.map((r) => `${r.rubro} ${plata(r.total)}`).join(', ')})${contra}. Ya lo ven los cinco en Plata.`,
+        texto: `Números de Finanzas cargados al ${R.fechaCorta(f.dia)}: deuda total ${plata(total)} (${f.datos.deuda.map((r) => `${r.rubro} ${plata(r.total)}`).join(', ')})${contra}. Ya lo ven los cinco en Finanzas.`,
       }
     }
     case 'adjuntar_archivo': {

@@ -196,7 +196,7 @@ export function FichaNoche({ id }: { id: string }) {
         {pasada && (
           <div className="grilla">
             <label>Asistencia<input inputMode="numeric" value={pesos(n.asistencia)} onChange={(e) => cambiar({ asistencia: numero(e.target.value) })} /></label>
-            <label>Venta de barra ($)<input inputMode="numeric" value={pesos(n.ventaBarra)} onChange={(e) => cambiar({ ventaBarra: numero(e.target.value) })} /></label>
+            {!barra && <label>Venta de barra ($)<input inputMode="numeric" value={pesos(n.ventaBarra)} onChange={(e) => cambiar({ ventaBarra: numero(e.target.value) })} /></label>}
             <label>Venta en puerta ($)<input inputMode="numeric" value={pesos(n.ventaEntradas)} onChange={(e) => cambiar({ ventaEntradas: numero(e.target.value) })} /></label>
             <label>Costo del artista ($)<input inputMode="numeric" value={pesos(n.costoArtista)} onChange={(e) => cambiar({ costoArtista: numero(e.target.value) })} /></label>
           </div>

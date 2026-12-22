@@ -116,7 +116,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   }
   const corregido = R.fotoVigente(d)?.datos.correcciones ?? []
   if (corregido.length) {
-    lineas.push('', 'CORRECCIONES A LOS NÚMEROS GENERALES DE PLATA (las últimas):')
+    lineas.push('', 'CORRECCIONES A LOS NÚMEROS GENERALES DE FINANZAS (las últimas):')
     for (const c of corregido.slice(-8)) lineas.push(`- ${c.cuando.slice(0, 10)} · ${nombre(c.por)}: ${c.que}`)
   }
 
@@ -138,7 +138,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
   }
 
   const foto = R.fotoVigente(d)
-  lineas.push('', `NÚMEROS GENERALES DE PLATA (la foto vigente). Los carga solo quien lleva las finanzas, con cargar_foto_plata, cuando sube su archivo de cierre. ${foto ? `Es del ${foto.dia} (${foto.fuente}); hoy es ${hoy}.` : 'Todavía no hay ninguna cargada.'}`)
+  lineas.push('', `NÚMEROS GENERALES DE FINANZAS (la foto vigente). Los carga solo quien lleva las finanzas, con cargar_foto_plata, cuando sube su archivo de cierre. ${foto ? `Es del ${foto.dia} (${foto.fuente}); hoy es ${hoy}.` : 'Todavía no hay ninguna cargada.'}`)
   if (foto) {
     const f = foto.datos
     const n = (x: number) => Math.round(x).toLocaleString('es-AR')
@@ -170,7 +170,7 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     const entran = queEntran(escuchado, Math.min(libre, TOPE_ESCUCHADO))
     const resto = escuchado.length - entran.length
     lineas.push('', `ESCUCHADO EN WHATSAPP, LA WEB E INSTAGRAM, PENDIENTE DE CONFIRMAR (${escuchado.length} en total)`, ...entran)
-    if (resto) lineas.push(`(y ${resto} más que no entran acá: se ven en Inicio y en Plata, y van apareciendo a medida que se resuelven estas)`)
+    if (resto) lineas.push(`(y ${resto} más que no entran acá: se ven en Inicio y en Finanzas, y van apareciendo a medida que se resuelven estas)`)
   }
   return lineas.join('\n').slice(0, TOPE_ESTADO)
 }

@@ -539,7 +539,7 @@ export function lineDeTexto(valor: string): Artista[] {
     })
 }
 
-/** Un pago que ya figura en Plata (mismo monto y sentido, con hasta tres días de diferencia): no se carga dos veces solo. */
+/** Un pago que ya figura en Finanzas (mismo monto y sentido, con hasta tres días de diferencia): no se carga dos veces solo. */
 function pagoYaCargado(p: Propuesta, datos: Datos): boolean {
   const d = p.datos
   const monto = Math.round(d.monto ?? 0)
@@ -1038,7 +1038,7 @@ export const totalDeuda = (f: FotoDatos) => f.deuda.reduce((n, r) => n + r.total
 
 /** Los números generales del bar los carga quien lleva las finanzas (o quien administra el panel). */
 export function cargarFoto(n: NuevaFoto, datos: Datos, yo: Socio, hoy: string, ahora: string): FotoFinanzas {
-  if (yo.area !== 'finanzas' && !yo.esAdmin) throw new ErrorRegla('Los números generales de Plata los carga quien lleva las finanzas.')
+  if (yo.area !== 'finanzas' && !yo.esAdmin) throw new ErrorRegla('Los números generales de Finanzas los carga quien lleva las finanzas.')
   if (n.dia > hoy) throw new ErrorRegla('La fecha de los números no puede ser futura.')
   const renglones = (l: RenglonFoto[], que: string) =>
     l.map((x) => {
@@ -1241,7 +1241,7 @@ export interface CorreccionMovimiento {
   motivo?: string | null
 }
 
-/** Corrige un movimiento de Plata. Queda anotado quién lo cambió y qué decía antes. */
+/** Corrige un movimiento de Finanzas. Queda anotado quién lo cambió y qué decía antes. */
 export function corregirMovimiento(p: Pago, c: CorreccionMovimiento, yo: Socio, datos: Pick<Datos, 'propuestas'>, hoy: string): { pago: Pago; propuestas: Propuesta[]; que: string } {
   const n: Pago = { ...p }
   const que: string[] = []
@@ -1311,7 +1311,7 @@ function ubicar(nombres: string[], buscado: string): number {
 /** Qué cambia en los números generales con una corrección puntual, sin tocar el resto. */
 export function prepararCorreccionFoto(c: CorreccionFoto, datos: Pick<Datos, 'finanzas'>): { datos: FotoDatos; que: string; foto: FotoFinanzas } {
   const foto = fotoVigente(datos as Datos)
-  if (!foto) throw new ErrorRegla('Todavía no hay números generales cargados en Plata.')
+  if (!foto) throw new ErrorRegla('Todavía no hay números generales cargados en Finanzas.')
   const d: FotoDatos = JSON.parse(JSON.stringify(foto.datos))
   const plata = (x: number) => `$${Math.round(x).toLocaleString('es-AR')}`
   const monto = c.monto == null ? null : Math.round(Number(c.monto))
@@ -1383,9 +1383,36 @@ export function prepararCorreccionFoto(c: CorreccionFoto, datos: Pick<Datos, 'fi
   return { datos: d, que, foto }
 }
 
-/** Corrige un renglón de los números generales de Plata. Lo puede hacer cualquier socio; queda anotado quién y qué. */
+/** Corrige un renglón de los números generales de Finanzas. Lo puede hacer cualquier socio; queda anotado quién y qué. */
 export function corregirFoto(c: CorreccionFoto, datos: Pick<Datos, 'finanzas'>, yo: Socio, ahora: string): { foto: FotoFinanzas; que: string } {
   const p = prepararCorreccionFoto(c, datos)
   const correcciones = [...(p.foto.datos.correcciones ?? []), { cuando: ahora, por: yo.id, que: p.que }].slice(-30)
   return { foto: { ...p.foto, datos: { ...p.datos, correcciones } }, que: p.que }
+}
+
+// ---------- las noches de cada mes ----------
+
+export interface NocheDelMes { dia: string; nombre: string; barra: number; web: number; total: number }
+
+/** Las noches que abrió el bar en cada mes, con lo que dejó cada una: barra según Fudo más tickets por la web. */
+export function nochesPorMes(d: Pick<Datos, 'fudo' | 'passline' | 'noches' | 'listas'>): Map<string, NocheDelMes[]> {
+  const meses = new Map<string, NocheDelMes[]>()
+  for (const v of d.fudo) {
+    const barra = Math.round(Number(v.total))
+    if (!(barra > 0)) continue
+    const n = d.noches.find((x) => x.dia === v.dia)
+    const tickets = ticketsDeNoche(v.dia, d.passline)
+    const web = Math.round(tickets.reduce((t, e) => t + Number(e.venta), 0))
+    const nombre =
+      n?.titulo.trim() ||
+      n?.line.map((a) => a.nombre).filter(Boolean).join(', ') ||
+      tickets.map((e) => e.nombre.trim()).join(' · ') ||
+      d.listas.filter((l) => l.dia === v.dia).map((l) => l.nombre.trim()).join(' · ') ||
+      ''
+    const lista = meses.get(v.dia.slice(0, 7)) ?? []
+    lista.push({ dia: v.dia, nombre, barra, web, total: barra + web })
+    meses.set(v.dia.slice(0, 7), lista)
+  }
+  for (const l of meses.values()) l.sort((x, y) => (x.dia < y.dia ? -1 : 1))
+  return meses
 }

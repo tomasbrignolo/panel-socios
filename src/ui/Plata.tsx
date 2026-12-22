@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useDatos } from '../data/useDatos'
-import { barraPorMes, deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
+import { barraPorMes, nochesPorMes, deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
 import type { Renglon } from '../domain/reglas'
 import type { Pago } from '../domain/types'
 import { Adjuntos, abrirArchivo } from './Adjuntos'
@@ -21,7 +21,7 @@ export function Plata() {
     <>
       <header className="portada">
         <p className="sobre">Finanzas</p>
-        <h1>Plata.</h1>
+        <h1>Finanzas.</h1>
         <p className="bajada">Los números generales del bar y lo que se habla de plata en los grupos de WhatsApp. Acá no hay que cargar nada.</p>
       </header>
 
@@ -86,7 +86,7 @@ const renglones = (l: { nombre: string; monto: number }[]): Renglon[] => l.map((
 
 /** Los números generales del bar: ventas, lo que se va por mes, lo que queda y la deuda por acreedor. */
 function PanelGeneral() {
-  const { datos, hoy } = useDatos()
+  const { datos } = useDatos()
   const foto = [...datos.finanzas].sort((a, b) => (a.dia < b.dia ? 1 : -1))[0]
   if (!foto)
     return (
@@ -112,19 +112,58 @@ function PanelGeneral() {
         <p><span>Queda por mes</span><b>{corto(f.queda)}</b><small>Para bajar deuda</small></p>
         <p><span>En las cuentas</span><b>{corto(f.liquidez)}</b><small>Plata disponible</small></p>
       </div>
-      <Barras titulo="Venta neta, mes por mes" filas={f.ventas.map((v) => ({ nombre: nombreMes(v.mes), total: v.neto, cantidad: 1 }))} vacio="Sin ventas cargadas." />
-      {barra.length > 0 && (
-        <>
-          <Barras titulo="Barra según Fudo, los meses que la foto todavía no trae" filas={barra.map((m) => ({ nombre: `${nombreMes(m.mes)} · ${m.noches} ${m.noches === 1 ? 'noche' : 'noches'}${m.mes === hoy.slice(0, 7) ? `, hasta el ${fechaCorta(m.hasta)}` : ''}`, total: m.total, cantidad: 1 }))} vacio="" />
-          <p className="nota">Se actualiza sola desde Fudo. Es solo la barra: no incluye entradas ni sponsors, así que no se compara directo con la venta neta de arriba.</p>
-        </>
-      )}
+      <Meses cerrados={f.ventas} sinCerrar={barra} />
       <Barras titulo={`Lo que se va por mes · ${corto(gasto)}`} filas={renglones(f.gastos)} vacio="Sin gastos cargados." />
       {f.deuda.map((d) => (
         <Barras key={d.rubro} titulo={`Deuda · ${d.rubro} · ${corto(d.total)}`} filas={renglones(d.items)} vacio="Sin detalle por acreedor." />
       ))}
       {f.futuras.length > 0 && <Barras titulo="Compromisos que vienen (no están en la deuda)" filas={renglones(f.futuras)} vacio="" />}
     </Seccion>
+  )
+}
+
+/** Cada mes con sus noches: cuántas fueron, qué evento hubo y cuánto dejó cada una. */
+function Meses({ cerrados, sinCerrar }: { cerrados: { mes: string; neto: number }[]; sinCerrar: { mes: string; total: number; noches: number; hasta: string }[] }) {
+  const { datos, hoy } = useDatos()
+  const porMes = nochesPorMes(datos)
+  const filas = [
+    ...cerrados.map((v) => ({ mes: v.mes, monto: v.neto, cerrado: true })),
+    ...sinCerrar.map((m) => ({ mes: m.mes, monto: m.total, cerrado: false })),
+  ]
+  if (!filas.length) return null
+  return (
+    <div className="tablero-bloque">
+      <h3>Venta, mes por mes</h3>
+      <ul className="meses">
+        {filas.map((m) => {
+          const noches = porMes.get(m.mes) ?? []
+          return (
+            <li key={m.mes}>
+              <details>
+                <summary>
+                  <span>
+                    <b>{nombreMes(m.mes)}</b>
+                    <small>{noches.length ? `${noches.length} ${noches.length === 1 ? 'noche' : 'noches'}` : 'sin detalle por noche'} · {m.cerrado ? 'venta neta, cerrado por Tincho' : m.mes === hoy.slice(0, 7) ? 'en curso, solo barra' : 'solo barra, falta el cierre de Tincho'}</small>
+                  </span>
+                  <strong>{pesos(m.monto)}</strong>
+                </summary>
+                {noches.length > 0 && (
+                  <ul>
+                    {noches.map((n) => (
+                      <li key={n.dia}>
+                        <span><b>{fechaCorta(n.dia)}</b> {n.nombre || 'Sin nombre cargado'}{n.web > 0 && <small> · barra {pesos(n.barra)} + tickets {pesos(n.web)}</small>}</span>
+                        <strong>{pesos(n.total)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="nota">Tocá un mes para ver sus noches. Lo de cada noche es la barra según Fudo más los tickets por la web; no incluye puerta ni sponsors, así que no suma igual que la venta neta. El cierre de cada mes lo hace Tincho: cuando lo carga, el mes pasa de "solo barra" a venta neta.</p>
+    </div>
   )
 }
 
