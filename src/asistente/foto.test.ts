@@ -8,6 +8,8 @@ import { PIDEN_CONFIRMAR, ejecutarHerramienta } from './herramientas'
 import { avisosDeNumeros } from '../../oyente/avisar.mjs'
 // @ts-expect-error el oyente es JavaScript suelto, sin tipos
 import { aPropuestas } from '../../oyente/fechas.mjs'
+// @ts-expect-error el oyente es JavaScript suelto, sin tipos
+import { completar } from '../../oyente/instagram-line.mjs'
 import { confirmarPropuesta } from '../domain/reglas'
 import type { Propuesta } from '../domain/types'
 
@@ -151,6 +153,17 @@ describe('repaso del historial: completar las fichas viejas', () => {
     expect(confirmarPropuesta(p('costoArtista', '150000'), d, socio('tomas'), HOY, AHORA).noches![0]).toMatchObject({ dia: '2026-12-12', costoArtista: 150000 })
     expect(confirmarPropuesta(p('asistencia', '300'), d, socio('tomas'), HOY, AHORA).noches![0].asistencia).toBe(300)
     expect(() => confirmarPropuesta(p('costoArtista', 'no se sabe'), d, socio('tomas'), HOY, AHORA)).toThrow('número')
+  })
+})
+
+describe('Instagram de los artistas, tomado de lo publicado', () => {
+  const pubs = [{ dia: '2026-12-01', texto: 'Este sábado: Artista Uno (@artista.uno) y @otracosa. Tickets en @yamanduaudioclub' }, { dia: '2026-11-01', texto: 'Dos @dos.music y también @dos_dj' }]
+  it('carga solo la cuenta que coincide con el nombre, y ninguna si hay dos posibles', () => {
+    const dudas: string[] = []
+    const r = completar([{ dia: '2026-12-05', line: [{ nombre: 'Artista Uno', instagram: '' }, { nombre: 'Dos', instagram: '' }, { nombre: 'Tres', instagram: '@tres' }] }], pubs, dudas)
+    expect(r[0].line).toEqual([{ nombre: 'Artista Uno', instagram: '@artista.uno' }, { nombre: 'Dos', instagram: '' }, { nombre: 'Tres', instagram: '@tres' }])
+    expect(dudas).toHaveLength(0) // "Dos" es muy corto para coincidir con nada
+    expect(completar([{ dia: '2026-12-05', line: [{ nombre: 'Tres', instagram: '@tres' }] }], pubs)).toEqual([])
   })
 })
 
