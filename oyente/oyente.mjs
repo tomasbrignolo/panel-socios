@@ -461,7 +461,8 @@ async function correr() {
     if (!REPASO) writeFileSync(ESTADO, JSON.stringify({ ultimoPk: marcas, ultimaCorrida: new Date().toISOString() }))
     log(`   ${filas.length} propuestas cargadas, ${apuntes ? novedades.length : 0} novedades para Yamandú. Uso: ${uso.input_tokens} de entrada, ${uso.output_tokens} de salida.`)
     if (mensajes.length === MAX_MENSAJES) log('   Quedan más mensajes: se procesan en la próxima corrida.')
-    return `${mensajes.length} mensajes, ${filas.length} propuestas`
+    const tantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+    return `${tantos(mensajes.length, 'mensaje', 'mensajes')}, ${tantos(filas.length, 'propuesta', 'propuestas')}`
   }
   // Un grupo que falla no frena a los demás: su tramo se vuelve a leer en la próxima corrida.
   const grupos = []

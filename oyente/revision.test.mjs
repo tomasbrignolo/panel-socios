@@ -21,7 +21,7 @@ describe('revisión diaria', () => {
     expect(problemas.join('\n')).toMatch(/grupo "YMDN Com\."/)
     expect(problemas.join('\n')).toMatch(/Fudo no corre hace 3 días/)
     expect(problemas.join('\n')).toMatch(/listas falló.*clave vencida/)
-    expect(problemas.join('\n')).toMatch(/avisos al celular todavía no dejó registro/)
+    expect(problemas.join('\n')).toMatch(/envío de avisos al celular todavía no dejó registro/)
     expect(problemas.join('\n')).toMatch(/página del panel no responde/)
     expect(problemas.join('\n')).toMatch(/pruebas automáticas/)
   })

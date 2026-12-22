@@ -9,7 +9,7 @@ export const ESPERADO = [
   { id: 'fudo', nombre: 'La lectura de Fudo', horas: 26 },
   { id: 'listas', nombre: 'La app de listas', horas: 26 },
   { id: 'publicado', nombre: 'La lectura de la web e Instagram', horas: 26 },
-  { id: 'avisos', nombre: 'Los avisos al celular', horas: 26 },
+  { id: 'avisos', nombre: 'El envío de avisos al celular', horas: 26 },
 ]
 const corta = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`
 const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
