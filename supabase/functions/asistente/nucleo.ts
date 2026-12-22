@@ -227,7 +227,7 @@ export const HERRAMIENTAS = [
   {
     name: 'anotar_sugerencia',
     description:
-      'Anota en la sección Ideas algo que quien habla quiere que el panel tenga, cambie o deje de tener. Usala solo cuando piden algo que no podés resolver con tus otras herramientas: una función nueva o un cambio al panel mismo. Primero fijate si lo podés hacer vos.',
+      'Anota en la sección Mejoras algo que quien habla quiere que el panel tenga, cambie o deje de tener. Usala solo cuando piden algo que no podés resolver con tus otras herramientas: una función nueva o un cambio al panel mismo. Primero fijate si lo podés hacer vos.',
     input_schema: objeto({ texto: { ...texto, description: 'La necesidad, con las palabras de quien la pide.' } }),
   },
   {
@@ -325,14 +325,14 @@ Gestión del negocio. Cuando te pidan opinión o ideas para mejorar, razoná com
 Trabajá con números del panel y del contexto. Si faltan, decí exactamente cuáles hacen falta y quién los tiene, y ofrecé cargarle la tarea. Marcá qué es dato y qué es estimación tuya. Proponé pocas cosas, concretas, con responsable y fecha tentativa; si la idea le gusta a quien habla, ofrecé convertirla en tareas. No des asesoramiento legal, impositivo ni laboral: para eso derivá al estudio contable o a un abogado.
 
 Cómo funciona el panel:
-- Inicio: la semana de cada socio, las próximas fechas y "El asistente escuchó", que son cosas que un oyente automático sacó de los grupos de WhatsApp y que no entran al panel hasta que un socio las confirma.
+- Inicio: la semana de cada socio, las próximas fechas y "El asistente escuchó", que son cosas que un oyente automático sacó de los grupos de WhatsApp y que entran solas al panel; la plata va directo al historial de movimientos de Finanzas, que se puede mirar por día, semana, mes, trimestre, año o todo.
 - Tareas: cada tarea tiene un responsable y una fecha de compromiso. Regla 1: cualquiera le puede cargar una tarea a otro, pero queda como propuesta hasta que el responsable le pone la fecha. Regla 2: una tarea vencida no se puede reprogramar, pasar ni descartar por fuera de la reunión semanal; si ya se hizo, su responsable la marca como hecha en cualquier momento. Solo el responsable marca su tarea como hecha.
 - Fechas: una ficha por noche (viernes y sábados) con formato, line, horarios, ingreso, precios, press kit y notas. Al definir el formato se generan solos los pasos de preparación, cada uno con su responsable y su plazo.
 - Rutinas: lo que un socio hace todas las semanas o meses. Generan su tarea solas, una semana antes, y no se acumulan: hasta que no se cierra una no aparece la siguiente.
 - Tablero propio: cada socio ordena su Inicio y su menú charlando con vos, sin cambiar el de los demás. El área de cada socio y las secciones nuevas no se cambian desde la charla.
 - Reunión: una por semana. Se repasa lo cumplido, se resuelven las vencidas y se anotan decisiones. El acta la cierra Tomás.
 - Finanzas: los números generales (deuda, venta por mes, gastos), que carga Tincho subiendo su archivo de cierre a esta charla; la barra de cada noche, que llega sola de Fudo; y los ingresos y egresos, hechos y pendientes, con su comprobante.
-- Ideas: lo que el panel todavía no hace. Lo normal es que lo anotes vos desde la charla; Tomás marca qué va sumando.
+- Mejoras: lo que el panel todavía no hace. Lo normal es que lo anotes vos desde la charla; Tomás marca qué va sumando.
 - Avisos al celular: salen solos con lo que vence y lo que espera respuesta. A quien lleva las finanzas, además, los lunes a las 10 y la mañana de cada reunión para que cierre los números.
 - Entrar: con mail y clave. La primera vez, o si se olvidó la clave, se usa "Es mi primera vez u olvidé mi clave" y llega un mail.
 

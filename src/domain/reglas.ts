@@ -539,40 +539,53 @@ export function lineDeTexto(valor: string): Artista[] {
     })
 }
 
-/** Un pago que ya figura en Finanzas (mismo monto y sentido, con hasta tres días de diferencia): no se carga dos veces solo. */
-function pagoYaCargado(p: Propuesta, datos: Datos): boolean {
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/** Movimientos ya cargados con el mismo monto y sentido, con hasta tres días de diferencia. */
+function pagosParecidos(p: Propuesta, datos: Datos): Pago[] {
   const d = p.datos
   const monto = Math.round(d.monto ?? 0)
   const tipo = d.movimiento === 'ingreso' ? 'ingreso' : 'egreso'
   const dia = Date.parse(d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha) ? d.fecha : p.dichoEl.slice(0, 10))
-  return datos.pagos.some((g) => g.monto === monto && g.tipo === tipo && Math.abs(Date.parse(g.dia) - dia) <= 3 * 86400000)
+  return datos.pagos.filter((g) => g.monto === monto && g.tipo === tipo && Math.abs(Date.parse(g.dia) - dia) <= 3 * 86400000)
 }
 
-/** Desde este monto, un movimiento con dudas no entra solo: se le pregunta a un socio. */
-export const MONTO_QUE_SE_PREGUNTA = 1_000_000
+/** El mismo movimiento ya figura: mismo monto, sentido, fecha cercana y la misma persona o proveedor. */
+function pagoYaCargado(p: Propuesta, datos: Datos): boolean {
+  const quien = sinTildes(p.datos.aQuien ?? '')
+  return pagosParecidos(p, datos).some((g) => sinTildes(g.aQuien) === quien)
+}
+
+const pagoCompleto = (p: Propuesta) => (p.datos.monto ?? 0) > 0 && !!p.datos.aQuien?.trim()
 
 /**
  * Si una propuesta entra al panel sin que nadie la confirme. Entra casi todo, también lo dudoso:
  * queda marcado "sin verificar" y cualquier socio lo corrige hablando con Yamandú.
- * Solo espera a un socio lo que no conviene adivinar.
+ * La plata nunca espera: entra o se descarta sola.
  */
 export function entraSola(p: Propuesta, datos: Datos): boolean {
   if (p.estado !== 'pendiente') return false
   // Cambiar quién se ocupa de un paso lo acepta esa persona; dar por hecha una tarea, quien la tiene.
   if (p.tipo === 'responsable' || p.tipo === 'tarea_cumplida') return false
-  if (p.tipo === 'pago') {
-    // Plata de otra unidad o un pago que parece repetido lo mira un socio.
-    if ((p.datos.unidad || 'yamandu') !== 'yamandu') return false
-    if (pagoYaCargado(p, datos)) return false
-    // Plata grande con una duda: mejor preguntar que cargar un número equivocado.
-    if (p.confianza !== 'alta' && Math.round(p.datos.monto ?? 0) >= MONTO_QUE_SE_PREGUNTA) return false
-  }
+  if (p.tipo === 'pago') return (p.datos.unidad || 'yamandu') === 'yamandu' && pagoCompleto(p) && !pagoYaCargado(p, datos)
   return true
+}
+
+/** Plata que no va al historial: es de otra unidad, ya está cargada o le falta el monto o el nombre. Se descarta sola. */
+export function sobraSola(p: Propuesta, datos: Datos): boolean {
+  return p.estado === 'pendiente' && p.tipo === 'pago' && !entraSola(p, datos)
+}
+
+/** Si hay otro movimiento del mismo monto cerca pero con otro nombre, entra igual y queda marcado. */
+export function conAvisoDeParecido(p: Propuesta, datos: Datos): Propuesta {
+  if (p.tipo !== 'pago' || !pagosParecidos(p, datos).length) return p
+  const aviso = 'Hay otro movimiento del mismo monto cerca de esa fecha: puede estar repetido.'
+  return { ...p, confianza: 'a_confirmar', duda: p.duda ? `${p.duda} ${aviso}` : aviso }
 }
 
 /** Las que pueden entrar solas, de la más vieja a la más nueva. */
 export function propuestasAutomaticas(datos: Datos): Propuesta[] {
-  return datos.propuestas.filter((p) => entraSola(p, datos)).sort((a, b) => (a.dichoEl < b.dichoEl ? -1 : 1))
+  return datos.propuestas.filter((p) => entraSola(p, datos) || sobraSola(p, datos)).sort((a, b) => (a.dichoEl < b.dichoEl ? -1 : 1))
 }
 
 function cerrar(p: Propuesta, estado: Propuesta['estado'], quien: string, ahora: string): Propuesta {
@@ -897,6 +910,8 @@ export function tableroDe(datos: Datos, socioId: string): Omit<Preferencia, 'id'
   const escuchado = validos<keyof typeof TIPOS_PROPUESTA>(p?.escuchado, TIPOS_PROPUESTA)
   if (secciones.length && !secciones.includes('inicio')) secciones.unshift('inicio')
   if (secciones.length && !secciones.includes('tareas')) secciones.splice(secciones.indexOf('inicio') + 1, 0, 'tareas')
+  // Mejoras es de todos: queda a mano aunque el socio haya armado su propio menú.
+  if (secciones.length && !secciones.includes('ideas')) secciones.push('ideas')
   return {
     inicio: !inicio.length ? INICIO_DE_FABRICA : inicio.includes('pedidos') ? inicio : ['pedidos', ...inicio],
     secciones: secciones.length ? secciones : SECCIONES_DE_FABRICA,
@@ -979,6 +994,19 @@ export function crearMovimiento(m: NuevoMovimiento, quien: string, hoy: string):
 export function cerrarMovimiento(p: Pago, hoy: string): Pago {
   if (estadoDe(p) !== 'pendiente') throw new ErrorRegla('Ese movimiento ya estaba cerrado.')
   return { ...p, estado: 'hecho', dia: hoy }
+}
+
+export const PERIODOS = { dia: 'Día', semana: 'Semana', mes: 'Mes', trimestre: 'Trimestre', anio: 'Año', todo: 'Todo' } as const
+export type Periodo = keyof typeof PERIODOS
+const DIAS_PERIODO: Record<Periodo, number | null> = { dia: 1, semana: 7, mes: 30, trimestre: 90, anio: 365, todo: null }
+
+/** El historial de movimientos hechos de un período que termina hoy, del más nuevo al más viejo, con lo que entró y salió. */
+export function historialPlata(pagos: Pago[], hoy: string, periodo: Periodo) {
+  const dias = DIAS_PERIODO[periodo]
+  const desde = dias === null ? '' : sumarDias(hoy, -dias)
+  const lista = pagos.filter((p) => estadoDe(p) === 'hecho' && p.dia >= desde).sort((a, b) => (a.dia < b.dia ? 1 : -1))
+  const suma = (t: 'ingreso' | 'egreso') => lista.filter((p) => tipoDe(p) === t).reduce((n, p) => n + p.monto, 0)
+  return { lista, entro: suma('ingreso'), salio: suma('egreso') }
 }
 
 export function resumenPlata(pagos: Pago[], hoy: string) {

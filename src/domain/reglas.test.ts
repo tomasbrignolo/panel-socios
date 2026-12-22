@@ -534,7 +534,7 @@ describe('lo publicado completa las fichas solo', () => {
     ])
   })
 
-  it('lo que se escucha entra solo, también lo dudoso; espera solo lo que no conviene adivinar', () => {
+  it('lo que se escucha entra solo, también lo dudoso; la plata nunca espera y el historial se filtra por período', async () => {
     const p = (x: Partial<Propuesta>): Propuesta => ({ id: 'a', tipo: 'dato_fecha', resumen: '', cita: '', dijo: 'Web', dichoEl: '2026-12-19T10:00:00', confianza: 'alta', duda: '', datos: {}, estado: 'pendiente', resueltaPor: null, resueltaEl: null, creadaEl: '', ...x })
     const pago = (id: string, monto: number, extra: object = {}) => p({ id, tipo: 'pago', dijo: 'tincho', datos: { monto, aQuien: 'Proveedor', movimiento: 'egreso', fecha: '2026-12-18', ...extra } })
     const base = datos()
@@ -544,7 +544,22 @@ describe('lo publicado completa las fichas solo', () => {
       pago('pago', 9000), pago('repetido', 5000), pago('almas', 7000, { unidad: 'almas' }),
       { ...pago('pagoDudoso', 80000), confianza: 'a_confirmar' as const }, { ...pago('grandeDudoso', 2500000), confianza: 'a_confirmar' as const }, pago('grandeSeguro', 3000000),
     ] }
-    expect(propuestasAutomaticas(d).map((x) => x.id).sort()).toEqual(['aviso', 'duda', 'grandeSeguro', 'pago', 'pagoDudoso', 'web'])
+    const { entraSola, sobraSola, conAvisoDeParecido, historialPlata } = await import('./reglas')
+    const otro = pago('otroNombre', 5000, { aQuien: 'Ferretería' })
+    const e = { ...d, pagos: [{ ...d.pagos[0], aQuien: 'Proveedor' }], propuestas: [...d.propuestas, otro, pago('sinMonto', 0)] }
+    expect(e.propuestas.filter((x) => entraSola(x, e)).map((x) => x.id).sort()).toEqual(['aviso', 'duda', 'grandeDudoso', 'grandeSeguro', 'otroNombre', 'pago', 'pagoDudoso', 'web'])
+    // La plata nunca queda esperando: lo que no entra se descarta solo.
+    expect(e.propuestas.filter((x) => sobraSola(x, e)).map((x) => x.id).sort()).toEqual(['almas', 'repetido', 'sinMonto'])
+    expect(propuestasAutomaticas(e).filter((x) => x.tipo === 'pago')).toHaveLength(8)
+    expect(conAvisoDeParecido(otro, e).confianza).toBe('a_confirmar')
+    expect(conAvisoDeParecido(e.propuestas.find((x) => x.id === 'pago')!, e).confianza).toBe('alta')
+
+    const g = (id: string, dia: string, monto: number, tipo: 'ingreso' | 'egreso', estado: 'hecho' | 'pendiente' = 'hecho') => ({ ...base.pagos[0], id, dia, monto, tipo, estado })
+    const pagos = [g('hoy', '2026-12-21', 100, 'egreso'), g('semana', '2026-12-16', 200, 'ingreso'), g('mes', '2026-11-25', 400, 'egreso'), g('viejo', '2026-01-10', 800, 'egreso'), g('falta', '2026-12-20', 999, 'egreso', 'pendiente')]
+    expect(historialPlata(pagos, '2026-12-21', 'dia').lista.map((x) => x.id)).toEqual(['hoy'])
+    expect(historialPlata(pagos, '2026-12-21', 'semana')).toMatchObject({ entro: 200, salio: 100 })
+    expect(historialPlata(pagos, '2026-12-21', 'mes').lista.map((x) => x.id)).toEqual(['hoy', 'semana', 'mes'])
+    expect(historialPlata(pagos, '2026-12-21', 'todo').lista).toHaveLength(4)
 })
 })
 

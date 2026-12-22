@@ -103,7 +103,7 @@ describe('tablero propio', () => {
   it('cambia solo el de quien lo pide y no deja esconder lo que le pidieron', () => {
     const d = vacio()
     pedir(d, 'tincho', 'configurar_tablero', { inicio: ['plata', 'mio'], secciones: ['inicio', 'plata', 'reunion'], escuchado: ['pago'] })
-    expect(R.tableroDe(d, 'tincho')).toMatchObject({ inicio: ['pedidos', 'plata', 'mio'], secciones: ['inicio', 'tareas', 'plata', 'reunion'], propio: true })
+    expect(R.tableroDe(d, 'tincho')).toMatchObject({ inicio: ['pedidos', 'plata', 'mio'], secciones: ['inicio', 'tareas', 'plata', 'reunion', 'ideas'], propio: true })
     expect(R.tableroDe(d, 'fabri')).toMatchObject({ inicio: R.INICIO_DE_FABRICA, propio: false })
     expect(() => pedir(d, 'tincho', 'configurar_tablero', { inicio: ['gráficos'], secciones: [], escuchado: [] })).toThrow(/No existe/)
     pedir(d, 'tincho', 'configurar_tablero', { inicio: [], secciones: [], escuchado: [] })

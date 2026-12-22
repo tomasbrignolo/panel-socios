@@ -279,7 +279,7 @@ export function ejecutarHerramienta(nombre: string, entrada: unknown, { datos, y
     }
     case 'anotar_sugerencia': {
       const s = R.crearSugerencia(cadena(e.texto), yo.id, ahora)
-      return { cambios: { sugerencias: [s] }, texto: 'Anotada en Ideas. Tomás la va a ver ahí.' }
+      return { cambios: { sugerencias: [s] }, texto: 'Anotada en Mejoras. Tomás la va a ver ahí.' }
     }
     case 'recordar': {
       const texto = cadena(e.texto)

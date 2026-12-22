@@ -6,7 +6,8 @@ import { ESTADOS_SUGERENCIA, type EstadoSugerencia, type Sugerencia } from '../d
 import { Inicial, Seccion, Vacio } from './comunes'
 
 function FilaSugerencia({ s }: { s: Sugerencia }) {
-  const { yo, acciones } = useDatos()
+  const { yo, datos, acciones } = useDatos()
+  const autor = datos.socios.find((x) => x.id === s.socioId)
   const [estado, setEstado] = useState<EstadoSugerencia>(s.estado)
   const [respuesta, setRespuesta] = useState(s.respuesta)
   const mia = yo?.id === s.socioId
@@ -17,7 +18,7 @@ function FilaSugerencia({ s }: { s: Sugerencia }) {
     <li className={`idea ${s.estado}`}>
       <span className={`estado ${s.estado}`}>{ESTADOS_SUGERENCIA[s.estado]}</span>
       <p className="idea-texto">{s.texto}</p>
-      <small>Anotada el {fechaCorta(s.creadaEl.slice(0, 10))}</small>
+      <small>{autor && <Inicial socio={autor} chico />} {mia ? 'Vos' : autor?.nombre ?? 'Un socio'} · {fechaCorta(s.creadaEl.slice(0, 10))}</small>
       {s.respuesta && !yo?.esAdmin && <p className="idea-respuesta">Tomás: {s.respuesta}</p>}
       {yo?.esAdmin ? (
         <div className="renglon">
@@ -42,15 +43,15 @@ function FilaSugerencia({ s }: { s: Sugerencia }) {
 
 /** Lo que cada socio necesita del panel. Las ven todos; Tomás marca qué se va sumando. */
 export function Ideas() {
-  const { datos, yo, acciones } = useDatos()
+  const { datos, acciones } = useDatos()
   const [texto, setTexto] = useState('')
-  const orden = [...datos.socios].sort((a, b) => Number(b.id === yo?.id) - Number(a.id === yo?.id))
+  const todas = sugerenciasOrdenadas(datos.sugerencias)
 
   return (
     <>
       <header className="portada chica">
-        <h1>Ideas</h1>
-        <p className="bajada">Anotá lo que te gustaría que el panel tenga, cambie o deje de tener. Tomás lo va sumando.</p>
+        <h1>Mejoras.</h1>
+        <p className="bajada">Anotá lo que te gustaría que el panel tenga, cambie o deje de tener. Acá se ven las de todos; Tomás las va sumando.</p>
       </header>
 
       <form
@@ -62,22 +63,15 @@ export function Ideas() {
           setTexto('')
         }}
       >
-        <textarea className="campo-grande" placeholder="¿Qué te falta en el panel?" aria-label="Idea nueva" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <textarea className="campo-grande" placeholder="¿Qué te falta en el panel?" aria-label="Mejora nueva" value={texto} onChange={(e) => setTexto(e.target.value)} />
         <div className="renglon">
           <button className="boton primario">Anotar</button>
         </div>
       </form>
 
-      {orden.map((socio) => {
-        const suyas = sugerenciasOrdenadas(datos.sugerencias.filter((s) => s.socioId === socio.id))
-        const propio = socio.id === yo?.id
-        if (!suyas.length && !propio) return null
-        return (
-          <Seccion key={socio.id} titulo={propio ? 'Las mías' : socio.nombre} extra={<Inicial socio={socio} chico />}>
-            {suyas.length === 0 ? <Vacio>Todavía no anotaste ninguna.</Vacio> : <ul className="lista">{suyas.map((s) => <FilaSugerencia key={s.id + s.estado + s.respuesta} s={s} />)}</ul>}
-          </Seccion>
-        )
-      })}
+      <Seccion titulo="De todos">
+        {todas.length === 0 ? <Vacio>Todavía no hay ninguna anotada.</Vacio> : <ul className="lista">{todas.map((s) => <FilaSugerencia key={s.id + s.estado + s.respuesta} s={s} />)}</ul>}
+      </Seccion>
       <Conector />
     </>
   )

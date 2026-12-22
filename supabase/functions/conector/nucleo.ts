@@ -47,7 +47,7 @@ export const HERRAMIENTAS = [
   },
   {
     name: 'idea',
-    description: 'Deja en la sección Ideas del panel un pedido de algo para construir o cambiar en el panel. No construye nada: Tomás, que es quien lo desarrolla, la revisa y decide. Usala cuando el socio necesite una función, un tablero o un dato que el panel no tiene. Mostrale el texto antes de mandarla.',
+    description: 'Deja en la sección Mejoras del panel un pedido de algo para construir o cambiar en el panel. No construye nada: Tomás, que es quien lo desarrolla, la revisa y decide. Usala cuando el socio necesite una función, un tablero o un dato que el panel no tiene. Mostrale el texto antes de mandarla.',
     inputSchema: { type: 'object', properties: { texto: { type: 'string', description: 'Qué necesita y para qué. Hasta 1000 caracteres.' } }, required: ['texto'] },
   },
 ] as const
@@ -120,7 +120,7 @@ export async function usar(nombre: string, args: Fila, { leer, guardar, hoy, aho
   }
   if (nombre === 'idea') {
     await guardar('sugerencias', { id: nuevoId('s', ahora), socio_id: socio.id, texto: limpio(args.texto, 1000), estado: 'nueva', respuesta: '', creada_el: ahora })
-    return 'La idea quedó en la sección Ideas del panel. Tomás la revisa y decide si se construye.'
+    return 'La idea quedó en la sección Mejoras del panel. Tomás la revisa y decide si se construye.'
   }
   if (nombre === 'resumen') return resumen(leer, hoy, socio)
   if (nombre === 'fechas') return fechas(leer, args.desde ?? sumar(-14, hoy), args.hasta ?? sumar(21, hoy))

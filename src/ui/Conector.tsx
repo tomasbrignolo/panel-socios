@@ -48,7 +48,7 @@ export function Conector() {
   return (
     <Seccion titulo="Conectar mi Claude">
       <p className="nota">
-        Tu Claude puede leer las fechas, las tareas, la plata y las decisiones del panel, y dejarle a Yamandú un resumen de lo que trabajes ahí. Lo que necesites que el panel tenga lo anota acá en Ideas. No puede cambiar tareas, fechas ni plata.
+        Tu Claude puede leer las fechas, las tareas, la plata y las decisiones del panel, y dejarle a Yamandú un resumen de lo que trabajes ahí. Lo que necesites que el panel tenga lo anota acá en Mejoras. No puede cambiar tareas, fechas ni plata.
       </p>
       {direccion ? (
         <div className="conector">

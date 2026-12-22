@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useDatos } from '../data/useDatos'
-import { barraPorMes, nochesPorMes, deudaPlata, estadoDe, fechaCorta, nombreMes, propuestasPendientes, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
-import type { Renglon } from '../domain/reglas'
+import { barraPorMes, nochesPorMes, deudaPlata, estadoDe, fechaCorta, nombreMes, historialPlata, PERIODOS, resumenPlata, sumarDias, tableroFinanzas, textoParaTablero, tipoDe } from '../domain/reglas'
+import type { Periodo, Renglon } from '../domain/reglas'
 import type { Pago } from '../domain/types'
 import { Adjuntos, abrirArchivo } from './Adjuntos'
-import { ListaPropuestas, Seccion, Vacio } from './comunes'
+import { Seccion, Vacio } from './comunes'
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`
 const ARCHIVOS = 'image/*,application/pdf'
@@ -13,29 +13,44 @@ const ARCHIVOS = 'image/*,application/pdf'
 export function Plata() {
   const { datos, hoy } = useDatos()
   const [ver, setVer] = useState<'todo' | 'egreso' | 'ingreso'>('todo')
+  const [periodo, setPeriodo] = useState<Periodo>('mes')
+  const [tope, setTope] = useState(40)
   const r = resumenPlata(datos.pagos, hoy)
-  const delGrupo = propuestasPendientes(datos).filter((p) => p.tipo === 'pago')
-  const hechos = r.hechos.filter((p) => ver === 'todo' || tipoDe(p) === ver)
+  const h = historialPlata(datos.pagos, hoy, periodo)
+  const hechos = h.lista.filter((p) => ver === 'todo' || tipoDe(p) === ver)
 
   return (
     <>
       <header className="portada">
         <p className="sobre">Finanzas</p>
         <h1>Finanzas.</h1>
-        <p className="bajada">Los números generales del bar y lo que se habla de plata en los grupos de WhatsApp. Acá no hay que cargar nada.</p>
+        <p className="bajada">Los números generales del bar y lo que se habla de plata en los grupos de WhatsApp. Acá no hay que cargar ni confirmar nada.</p>
       </header>
 
       <PanelGeneral />
 
-      {delGrupo.length > 0 && (
-        <Seccion titulo={`Del WhatsApp, para confirmar (${delGrupo.length})`}>
-          <p className="nota">Pagos, cobros, remitos y facturas que se mandaron a los grupos. No suman hasta que alguien los confirme.</p>
-          <ListaPropuestas lista={delGrupo} />
-        </Seccion>
-      )}
+      <Seccion titulo="Historial de movimientos">
+        <p className="nota">Pagos, cobros, remitos y facturas que pasaron por los grupos. Entran solos. Si alguno está mal, decíselo a Yamandú y lo corrige.</p>
+        <div className="plata-filtro" role="group" aria-label="Período">
+          {(Object.keys(PERIODOS) as Periodo[]).map((v) => (
+            <button key={v} aria-pressed={periodo === v} onClick={() => { setPeriodo(v); setTope(40) }}>{PERIODOS[v]}</button>
+          ))}
+        </div>
+        <div className="plata-filtro" role="group" aria-label="Qué mostrar">
+          {(['todo', 'egreso', 'ingreso'] as const).map((v) => (
+            <button key={v} aria-pressed={ver === v} onClick={() => setVer(v)}>{v === 'todo' ? 'Todo' : v === 'egreso' ? 'Egresos' : 'Ingresos'}</button>
+          ))}
+        </div>
+        <div className="plata-resumen">
+          <p><span>Movimientos</span><b>{h.lista.length}</b></p>
+          <p><span>Entró</span><b>{pesos(h.entro)}</b></p>
+          <p><span>Salió</span><b>{pesos(h.salio)}</b></p>
+        </div>
+        {hechos.length ? <ul className="lista">{hechos.slice(0, tope).map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>No hay movimientos en este período.</Vacio>}
+        {hechos.length > tope && <button className="boton" onClick={() => setTope(tope + 80)}>Ver más ({hechos.length - tope})</button>}
+      </Seccion>
 
-      <Plegable titulo="Movimientos ya confirmados" detalle={`${r.hechos.length} hechos · ${r.pendientes.length} pendientes`}>
-        <p className="nota">Solo lo que se confirmó o se cargó a mano acá. No es la contabilidad del bar.</p>
+      <Plegable titulo="Pendientes, deuda y resumen" detalle={`${r.pendientes.length} pendientes`}>
         <div className="plata-resumen">
           <p><span>Falta pagar</span><b>{pesos(r.aPagar)}</b></p>
           <p><span>Falta cobrar</span><b>{pesos(r.aCobrar)}</b></p>
@@ -47,19 +62,6 @@ export function Plata() {
         <Seccion titulo={`Pendientes${r.pendientes.length ? ` (${r.pendientes.length})` : ''}`}>
           {r.atrasados > 0 && <p className="nota aviso">{r.atrasados === 1 ? 'Hay 1 atrasado.' : `Hay ${r.atrasados} atrasados.`}</p>}
           {r.pendientes.length ? <ul className="lista">{r.pendientes.map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>Nada pendiente de pagar ni de cobrar.</Vacio>}
-        </Seccion>
-        <Seccion
-          titulo="Hechos"
-          extra={
-            <div className="plata-filtro" role="group" aria-label="Qué mostrar">
-              {(['todo', 'egreso', 'ingreso'] as const).map((v) => (
-                <button key={v} aria-pressed={ver === v} onClick={() => setVer(v)}>{v === 'todo' ? 'Todo' : v === 'egreso' ? 'Egresos' : 'Ingresos'}</button>
-              ))}
-            </div>
-          }
-        >
-          {hechos.length ? <ul className="lista">{hechos.slice(0, 80).map((p) => <Fila key={p.id} p={p} />)}</ul> : <Vacio>Todavía no hay movimientos cargados.</Vacio>}
-          {hechos.length > 80 && <p className="nota">Se muestran los últimos 80.</p>}
         </Seccion>
         <Seccion titulo="Corregir a mano">
           <p className="nota">Solo si algo no pasó por los grupos. Lo normal es que llegue solo desde WhatsApp.</p>
@@ -201,7 +203,7 @@ function Tablero() {
   return (
     <Seccion titulo="Resumen de lo cargado">
       <p className="nota">
-        {t.desde ? `Se arma solo con los ${t.movimientos} movimientos confirmados desde el ${fechaCorta(t.desde)} y los pendientes cargados.` : 'Se arma solo con lo cargado acá. Todavía no hay movimientos.'} Lo que está en "para confirmar" no suma.
+        {t.desde ? `Se arma solo con los ${t.movimientos} movimientos del historial desde el ${fechaCorta(t.desde)} y los pendientes cargados.` : 'Se arma solo con lo cargado acá. Todavía no hay movimientos.'}
       </p>
       <div className="tablero-cifras">
         <p className="principal"><span>Saldo de lo cargado</span><b className={t.saldo < 0 ? 'rojo' : ''}>{conSigno(t.saldo)}</b><small>Entró {pesos(t.entro)} · salió {pesos(t.salio)}</small></p>

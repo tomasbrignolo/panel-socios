@@ -129,7 +129,7 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
     return () => dejar()
   }, [recargar, avisar])
 
-  // Lo que el asistente escuchó entra solo al panel, también lo dudoso (queda marcado). Solo espera lo que no conviene adivinar.
+  // Lo que el asistente escuchó entra solo al panel, también lo dudoso (queda marcado). La plata nunca espera: entra al historial o se descarta sola.
   const aplicadas = useRef(new Set<string>())
   useEffect(() => {
     if (!repo || !yo) return
@@ -140,9 +140,11 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
     for (const p of nuevas) {
       aplicadas.current.add(p.id)
       // Se vuelve a mirar con lo que ya entró en esta tanda, para no cargar dos veces el mismo pago.
-      if (!R.entraSola(p, actual)) continue
+      const ahora = new Date().toISOString().slice(0, 19)
+      const sobra = R.sobraSola(p, actual)
+      if (!sobra && !R.entraSola(p, actual)) continue
       try {
-        const c = R.confirmarPropuesta(p, actual, yo, hoy, new Date().toISOString().slice(0, 19))
+        const c = sobra ? R.descartarPropuesta(p, yo.id, ahora) : R.confirmarPropuesta(R.conAvisoDeParecido(p, actual), actual, yo, hoy, ahora)
         const n = { ...actual }
         for (const [tabla, lista] of Object.entries(c) as [Tabla, Fila[] | undefined][]) {
           if (!lista?.length) continue
