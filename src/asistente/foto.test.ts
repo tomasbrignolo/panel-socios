@@ -6,6 +6,10 @@ import { estadoDelPanel } from './estado'
 import { PIDEN_CONFIRMAR, ejecutarHerramienta } from './herramientas'
 // @ts-expect-error el oyente es JavaScript suelto, sin tipos
 import { avisosDeNumeros } from '../../oyente/avisar.mjs'
+// @ts-expect-error el oyente es JavaScript suelto, sin tipos
+import { aPropuestas } from '../../oyente/fechas.mjs'
+import { confirmarPropuesta } from '../domain/reglas'
+import type { Propuesta } from '../domain/types'
 
 const HOY = '2026-12-21' // lunes
 const AHORA = `${HOY}T10:00:00`
@@ -126,6 +130,27 @@ describe('corregir hablando con Yamandú', () => {
     expect(q.cambios.propuestas![0]).toMatchObject({ estado: 'descartada', resueltaPor: 'fabri' })
     expect(PIDEN_CONFIRMAR.corregir_movimiento({ movimiento_id: 'g_x', accion: 'quitar' }, d)).toContain('¿Quitar de Finanzas el movimiento de Hielo por $1.000')
     expect(() => corregir('fabri', 'corregir_movimiento', { movimiento_id: 'g_x', accion: 'corregir', ...nulos }, d)).toThrow('ya figura así')
+  })
+})
+
+describe('repaso del historial: completar las fichas viejas', () => {
+  const ficha = (x: object = {}) => ({ dia: '2026-12-12', titulo: '', formato: null, line: [], asistencia: null, costoArtista: null, ...x })
+  const hallado = { dia: '2026-12-12', titulo: 'SuperClub', formato: 'superclub', line: [{ nombre: 'Artista Uno', instagram: 'https://www.instagram.com/uno.dj/' }, { nombre: 'Artista Dos', instagram: null }], costoArtista: 150000.4, detalleCosto: 'Uno $100.000, Dos $50.000', asistencia: 300, cita: 'ejemplo', seguro: true, duda: '' }
+  it('propone solo lo que a la ficha le falta, y nada para noches que no están en la lista', () => {
+    const filas = aPropuestas([hallado, { ...hallado, dia: '2026-01-01' }], [ficha()], AHORA)
+    expect(filas.map((f: { datos: { campo: string; valor: string } }) => [f.datos.campo, f.datos.valor])).toEqual([
+      ['titulo', 'SuperClub'], ['formato', 'superclub'], ['line', 'Artista Uno (@uno.dj), Artista Dos'], ['costoArtista', '150000'], ['asistencia', '300'],
+    ])
+    expect(filas[0]).toMatchObject({ id: 'p_hist_2026-12-12_titulo', tipo: 'dato_fecha', confianza: 'alta', estado: 'pendiente' })
+    expect(aPropuestas([hallado], [ficha({ titulo: 'Ya cargado', formato: 'club', costoArtista: 5, asistencia: 9, line: [{ nombre: 'artista uno', instagram: '' }] })], AHORA).map((f: { datos: { valor: string } }) => f.datos.valor)).toEqual(['artista uno (@uno.dj)'])
+    expect(aPropuestas([{ ...hallado, seguro: false, duda: '' }], [ficha()], AHORA)[0]).toMatchObject({ confianza: 'a_confirmar', duda: 'Armado con mensajes sueltos del historial: verificar.' })
+  })
+  it('el costo de artistas y el público entran a la ficha como números', () => {
+    const d = base()
+    const p = (campo: string, valor: string): Propuesta => ({ id: `p_${campo}`, tipo: 'dato_fecha', resumen: '', cita: '', dijo: 'Historial', dichoEl: '2026-12-12T12:00:00', confianza: 'alta', duda: '', datos: { nocheDia: '2026-12-12', campo: campo as never, valor }, estado: 'pendiente', resueltaPor: null, resueltaEl: null, creadaEl: AHORA })
+    expect(confirmarPropuesta(p('costoArtista', '150000'), d, socio('tomas'), HOY, AHORA).noches![0]).toMatchObject({ dia: '2026-12-12', costoArtista: 150000 })
+    expect(confirmarPropuesta(p('asistencia', '300'), d, socio('tomas'), HOY, AHORA).noches![0].asistencia).toBe(300)
+    expect(() => confirmarPropuesta(p('costoArtista', 'no se sabe'), d, socio('tomas'), HOY, AHORA)).toThrow('número')
   })
 })
 

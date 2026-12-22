@@ -145,7 +145,7 @@ export const TIPOS_PROPUESTA: Record<TipoPropuesta, string> = {
 }
 
 /** Campos de una fecha que el asistente puede proponer cambiar. */
-export const CAMPOS_FECHA = ['titulo', 'formato', 'horarios', 'ingreso', 'precios', 'line', 'notas'] as const
+export const CAMPOS_FECHA = ['titulo', 'formato', 'horarios', 'ingreso', 'precios', 'line', 'notas', 'costoArtista', 'asistencia'] as const
 export type CampoFecha = (typeof CAMPOS_FECHA)[number]
 
 export interface DatosPropuesta {

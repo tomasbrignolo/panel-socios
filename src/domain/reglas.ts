@@ -634,6 +634,10 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
       nueva = { ...noche, formato: valor as Formato }
     } else if (d.campo === 'ingreso') {
       nueva = { ...noche, ingreso: valor as Ingreso }
+    } else if (d.campo === 'costoArtista' || d.campo === 'asistencia') {
+      const numero = Math.round(Number(valor.replace(/[^\d]/g, '')))
+      if (!(numero > 0)) throw new ErrorRegla('El dato tiene que ser un número.')
+      nueva = { ...noche, [d.campo]: numero }
     } else if (d.campo === 'notas') {
       nueva = { ...noche, notas: noche.notas ? `${noche.notas}\n${valor}` : valor }
     } else {
