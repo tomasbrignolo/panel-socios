@@ -106,5 +106,16 @@ export function datosIniciales(hoy: string): Datos {
     },
   ]
 
-  return { socios: SOCIOS, tareas, noches, plantilla: PLANTILLA, reuniones: [], decisiones: [], propuestas, pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [], fudo: [], passline: [] }
+  return { socios: SOCIOS, tareas, noches, plantilla: PLANTILLA, reuniones: [], decisiones: [], propuestas, pagos: [], sugerencias: [], memoria: [], consejos: [], rutinas: [], preferencias: [], listas: [], adjuntos: [], finanzas: [], fudo: [], passline: [], salud: saludDeEjemplo() }
+}
+
+/** Corridas de ejemplo, para ver el estado del sistema sin base. */
+function saludDeEjemplo() {
+  const hace = (horas: number) => new Date(Date.now() - horas * 3600e3).toISOString()
+  return [
+    { id: 'whatsapp', cuando: hace(3), ok: false, detalle: 'Escuchó 2 de 3 grupos', partes: [{ nombre: 'Grupo de socios', ok: true, detalle: '14 mensajes, 3 propuestas' }, { nombre: 'Grupo de comunicación', ok: true, detalle: 'nada nuevo' }, { nombre: 'Grupo de pagos', ok: false, detalle: 'no está en el WhatsApp de la Mac' }] },
+    { id: 'fudo', cuando: hace(2), ok: true, detalle: 'Desde la nube', partes: [] },
+    { id: 'listas', cuando: hace(60), ok: true, detalle: 'Desde la nube', partes: [] },
+    { id: 'revision', cuando: hace(5), ok: false, detalle: 'Hay 1 cosa que no anda · 1 sugerencia nueva', partes: [{ nombre: 'La app de listas no corre hace 2 días.', ok: false }, { nombre: 'Hay 1 movimiento sin verificar en Finanzas.', ok: true }] },
+  ]
 }

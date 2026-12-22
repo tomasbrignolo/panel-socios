@@ -232,6 +232,13 @@ export async function conectarPanel() {
   return sb
 }
 
+/** Deja anotado en el panel cuándo corrió algo y cómo le fue (pestaña Desarrollo). Nunca frena una corrida. */
+export async function anotarSalud(sb, id, ok, detalle = '', partes = []) {
+  try {
+    await sb.from('salud').upsert({ id, cuando: new Date().toISOString(), ok, detalle: String(detalle).slice(0, 200), partes })
+  } catch { /* si no se puede anotar, la corrida sigue */ }
+}
+
 async function estadoDelPanel(sb, hoy) {
   const [{ data: tareas }, { data: noches }, { data: propuestas }] = await Promise.all([
     sb.from('tareas').select('id,titulo,responsable_id,fecha_compromiso,estado').in('estado', ['propuesta', 'en_curso']),
@@ -410,27 +417,27 @@ async function correr() {
   let panel = null
   const volcado = []
 
-  for (const grupo of MOSTRAR ? [] : GRUPOS) {
+  const escuchar = async (grupo) => {
     const marca = EXPORTAR || REPASO ? null : leerMarca(marcas[grupo], guardado.ultimaCorrida)
     // Primera corrida de un grupo: no se procesa todo el historial, solo desde el día indicado (por defecto, ayer).
     const desdeDia = marca ? null : desdeArg ?? ayer
     const leido = leerGrupo(grupo, marca, desdeDia, EXPORTAR ? 5000 : MAX_MENSAJES)
-    if (leido === null) { log(`"${grupo}": no está en WhatsApp de escritorio. Se saltea.`); continue }
+    if (leido === null) { log(`"${grupo}": no está en WhatsApp de escritorio. Se saltea.`); throw new Error('no está en el WhatsApp de la Mac') }
     const { mensajes, jid, porFecha } = leido
     if (porFecha) log(`"${grupo}": WhatsApp renumeró los mensajes, se sigue por fecha.`)
-    if (!mensajes.length) { log(`"${grupo}": nada nuevo.`); continue }
+    if (!mensajes.length) { log(`"${grupo}": nada nuevo.`); return 'nada nuevo' }
     const tramo = armarTramo(mensajes, SECO ? {} : transcribir(mensajes))
     const audios = mensajes.filter((m) => m.tipo === 3).length
     log(`"${grupo}": ${mensajes.length} mensajes nuevos (${audios} audios), del ${tramo[0].cuando.slice(0, 16)} al ${tramo.at(-1).cuando.slice(0, 16)}.`)
 
     if (EXPORTAR) {
       volcado.push(`### GRUPO: ${grupo}`, ...tramo.map((m) => `${m.cuando.slice(0, 16)} | ${m.dijo} | ${m.cuerpo.replace(/\n/g, ' ⏎ ')}`), '')
-      continue
+      return `${mensajes.length} mensajes`
     }
     if (SECO) {
       const letras = tramo.reduce((n, m) => n + m.cuerpo.length + 30, 0)
       log(`   En seco: unas ${Math.round(letras / 3.5)} fichas de texto. Por remitente: ${JSON.stringify(Object.fromEntries([...new Set(tramo.map((m) => m.dijo))].map((d) => [d, tramo.filter((m) => m.dijo === d).length])))}`)
-      continue
+      return `${mensajes.length} mensajes`
     }
 
     sb ??= await conectarPanel()
@@ -454,7 +461,23 @@ async function correr() {
     if (!REPASO) writeFileSync(ESTADO, JSON.stringify({ ultimoPk: marcas, ultimaCorrida: new Date().toISOString() }))
     log(`   ${filas.length} propuestas cargadas, ${apuntes ? novedades.length : 0} novedades para Yamandú. Uso: ${uso.input_tokens} de entrada, ${uso.output_tokens} de salida.`)
     if (mensajes.length === MAX_MENSAJES) log('   Quedan más mensajes: se procesan en la próxima corrida.')
+    return `${mensajes.length} mensajes, ${filas.length} propuestas`
   }
+  // Un grupo que falla no frena a los demás: su tramo se vuelve a leer en la próxima corrida.
+  const grupos = []
+  for (const grupo of MOSTRAR ? [] : GRUPOS) {
+    try {
+      grupos.push({ nombre: grupo, ok: true, detalle: await escuchar(grupo) })
+    } catch (e) {
+      grupos.push({ nombre: grupo, ok: false, detalle: String(e.message).slice(0, 160) })
+      if (!/no está en el WhatsApp/.test(e.message)) log(`"${grupo}": falló (${e.message}).`)
+    }
+  }
+  const real = !SECO && !REPASO && !EXPORTAR && !MOSTRAR
+  const anotar = async (id, ok, detalle, partes) => { if (real) try { await anotarSalud((sb ??= await conectarPanel()), id, ok, detalle, partes) } catch { /* sin panel no se anota */ } }
+  const bien = grupos.filter((g) => g.ok).length
+  await anotar('whatsapp', bien === grupos.length, `Escuchó ${bien} de ${grupos.length} grupos`, grupos)
+
 
   // Lo ya publicado en la web y en Instagram, para no dejar abiertas tareas que están hechas.
   if (!REPASO && !EXPORTAR && !SOLO_WHATSAPP) {
@@ -466,8 +489,10 @@ async function correr() {
         conectar: async () => (sb ??= await conectarPanel()),
         hoy, carpeta: CARPETA, tokenInstagram, claveClaude: () => secreto('anthropic'), modelo: MODELO, seco: SECO, mostrar: MOSTRAR, log,
       })
+      await anotar('publicado', true, 'Desde la Mac')
     } catch (e) {
       log(`Publicado: no se pudo relevar (${e.message}).`)
+      await anotar('publicado', false, String(e.message).slice(0, 160))
     }
   }
   if (MOSTRAR) return
@@ -477,8 +502,10 @@ async function correr() {
     try {
       const { relevarListas } = await import('./listas.mjs')
       await relevarListas({ conectar: async () => (sb ??= await conectarPanel()), clave: secreto('listas'), seco: SECO, log })
+      await anotar('listas', true, 'Desde la Mac')
     } catch (e) {
       log(`Listas: no se pudieron leer (${e.message}).`)
+      await anotar('listas', false, String(e.message).slice(0, 160))
     }
   }
 
@@ -487,8 +514,10 @@ async function correr() {
     try {
       const { relevarFudo } = await import('./fudo.mjs')
       await relevarFudo({ conectar: async () => (sb ??= await conectarPanel()), apiKey: secreto('fudo-key'), apiSecret: secreto('fudo-secret'), seco: SECO, log })
+      await anotar('fudo', true, 'Desde la Mac')
     } catch (e) {
       log(`Fudo: no se pudo leer (${e.message}).`)
+      await anotar('fudo', false, String(e.message).slice(0, 160))
     }
   }
 

@@ -177,7 +177,7 @@ export function App() {
     { id: 'fechas', ruta: 'fechas', nombre: 'Fechas' },
     { id: 'reunion', ruta: 'reunion', nombre: 'Reunión', marca: hayReunion ? '•' : undefined },
     { id: 'plata', ruta: 'plata', nombre: 'Finanzas', marca: plataAtrasada || undefined },
-    { id: 'ideas', ruta: 'ideas', nombre: 'Mejoras', marca: ideasNuevas || undefined },
+    { id: 'ideas', ruta: 'ideas', nombre: 'Desarrollo', marca: ideasNuevas || undefined },
   ]
   const menu = tableroDe(datos, yo.id).secciones.flatMap((id) => pestanas.filter((p) => p.id === id))
   const actual = seccion === 'fecha' ? 'fechas' : seccion ?? ''

@@ -10,10 +10,12 @@ on:
     - cron: '5 3,5,7,9,17,19,23 * * *'
     # 10:00 de Argentina: el recordatorio de cerrar los números (lunes y días de reunión).
     - cron: '0 13 * * *'
+    # 9:30 de Argentina: la revisión diaria del sistema (corridas, datos raros, pruebas del código y sugerencias).
+    - cron: '30 12 * * *'
   workflow_dispatch:
     inputs:
       modo:
-        description: 'todo (pasada completa) o fudo (solo barra, si hay fecha)'
+        description: 'todo (pasada completa), fudo (solo barra, si hay fecha) o revision (la revisión diaria)'
         default: todo
 permissions:
   contents: read
@@ -23,6 +25,8 @@ jobs:
   oyente:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      MODO: ${{ github.event.inputs.modo || (github.event.schedule == '20 1,15,21 * * *' && 'todo' || github.event.schedule == '0 13 * * *' && 'numeros' || github.event.schedule == '30 12 * * *' && 'revision' || 'fudo') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,10 +34,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --omit=dev --ignore-scripts
+      # Solo en la revisión diaria: se corren las pruebas del código para saber si la última versión rompió algo.
+      - name: Pruebas del código
+        id: pruebas
+        if: env.MODO == 'revision'
+        continue-on-error: true
+        run: npm ci --ignore-scripts && npx tsc --noEmit && npx vitest run
       - name: Pasada
         run: node --no-warnings oyente/nube.mjs "$MODO"
         env:
-          MODO: ${{ github.event.inputs.modo || (github.event.schedule == '20 1,15,21 * * *' && 'todo' || github.event.schedule == '0 13 * * *' && 'numeros' || 'fudo') }}
+          PRUEBAS: ${{ steps.pruebas.outcome == 'success' && 'ok' || steps.pruebas.outcome == 'failure' && 'fallo' || '' }}
           TZ: America/Argentina/Cordoba
           # Un solo secreto con todas las claves: { "panel": …, "fudo-key": …, "fudo-secret": …, "listas": …, "instagram": …, "anthropic": …, "vapid": … }
           OYENTE_CLAVES: ${{ secrets.OYENTE_CLAVES }}

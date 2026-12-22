@@ -230,6 +230,18 @@ export interface Sugerencia {
   respuesta: string
   creadaEl: string
   resueltaEl: string | null
+  /** De dónde salió: de un socio, del Claude de un socio o de la revisión diaria. */
+  origen?: 'socio' | 'conector' | 'revision'
+}
+
+/** La última corrida de una parte del sistema (oyente, Fudo, listas…): cuándo fue y cómo le fue. */
+export interface Salud {
+  id: string
+  /** Momento exacto, en horario universal. */
+  cuando: string
+  ok: boolean
+  detalle: string
+  partes: { nombre: string; ok: boolean; detalle?: string }[]
 }
 
 /** Algo que el agente aprendió hablando con un socio. Lo comparten los cinco. */
@@ -301,7 +313,7 @@ export const BLOQUES = {
 } as const
 export type Bloque = keyof typeof BLOQUES
 
-export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Finanzas', ideas: 'Mejoras' } as const
+export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Finanzas', ideas: 'Desarrollo' } as const
 export type SeccionPanel = keyof typeof SECCIONES
 
 /** Cómo ve el panel cada socio. Una lista vacía quiere decir "como viene de fábrica". */
@@ -388,6 +400,7 @@ export interface Datos {
   finanzas: FotoFinanzas[]
   fudo: VentaNoche[]
   passline: EventoPassline[]
+  salud: Salud[]
 }
 
-export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas' | 'fudo' | 'passline'
+export type Tabla = 'tareas' | 'noches' | 'plantilla' | 'reuniones' | 'decisiones' | 'propuestas' | 'pagos' | 'sugerencias' | 'memoria' | 'consejos' | 'rutinas' | 'preferencias' | 'listas' | 'adjuntos' | 'finanzas' | 'fudo' | 'passline' | 'salud'

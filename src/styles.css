@@ -348,3 +348,6 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .meses details ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linea); font-size: 0.9375rem; }
 .meses details ul li b { font-weight: 500; color: var(--tenue); margin-right: 6px; }
 
+
+.salud-partes { display: grid; gap: 4px; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tenue); overflow-wrap: anywhere; }
+.salud-partes .mal { color: var(--rojo); }

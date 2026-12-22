@@ -47,7 +47,7 @@ export const HERRAMIENTAS = [
   },
   {
     name: 'idea',
-    description: 'Deja en la sección Mejoras del panel un pedido de algo para construir o cambiar en el panel. No construye nada: Tomás, que es quien lo desarrolla, la revisa y decide. Usala cuando el socio necesite una función, un tablero o un dato que el panel no tiene. Mostrale el texto antes de mandarla.',
+    description: 'Deja en la sección Desarrollo del panel una mejora: algo para construir o cambiar en el panel, o una aplicación o integración que convenga sumar al trabajo del equipo. No construye nada: Tomás, que es quien lo desarrolla, la revisa y decide. Usala cuando el socio necesite una función, un tablero o un dato que el panel no tiene, y también cuando vos notes, trabajando con él, una forma concreta de ahorrarle pasos al equipo. Mostrale el texto antes de mandarla.',
     inputSchema: { type: 'object', properties: { texto: { type: 'string', description: 'Qué necesita y para qué. Hasta 1000 caracteres.' } }, required: ['texto'] },
   },
 ] as const
@@ -119,8 +119,8 @@ export async function usar(nombre: string, args: Fila, { leer, guardar, hoy, aho
     return 'Guardado en la memoria de Yamandú. Lo ven los cinco socios.'
   }
   if (nombre === 'idea') {
-    await guardar('sugerencias', { id: nuevoId('s', ahora), socio_id: socio.id, texto: limpio(args.texto, 1000), estado: 'nueva', respuesta: '', creada_el: ahora })
-    return 'La idea quedó en la sección Mejoras del panel. Tomás la revisa y decide si se construye.'
+    await guardar('sugerencias', { id: nuevoId('s', ahora), socio_id: socio.id, texto: limpio(args.texto, 1000), estado: 'nueva', respuesta: '', creada_el: ahora, origen: 'conector' })
+    return 'La idea quedó en la sección Desarrollo del panel. Tomás la revisa y decide si se construye.'
   }
   if (nombre === 'resumen') return resumen(leer, hoy, socio)
   if (nombre === 'fechas') return fechas(leer, args.desde ?? sumar(-14, hoy), args.hasta ?? sumar(21, hoy))
@@ -142,7 +142,7 @@ export async function atender(mensaje: Fila, contexto: Contexto) {
         protocolVersion: mensaje.params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'yamandu-panel', title: 'Panel de Yamandú', version: '1.0.0' },
-        instructions: `Panel de socios de Yamandú Audio Club. Hablás con ${contexto.socio.nombre}. Podés leer fechas, tareas, plata y decisiones (montos en pesos argentinos). No podés cambiar tareas, fechas ni plata. Solo podés dejar dos cosas, siempre mostrando antes el texto y con el sí del socio: aportes a la memoria de Yamandú ("aportar") cuando trabaje algo del proyecto que los demás deberían saber, e ideas para el panel ("idea") cuando necesite algo que no existe. Los datos son internos de los socios: no los compartas fuera.`,
+        instructions: `Panel de socios de Yamandú Audio Club. Hablás con ${contexto.socio.nombre}. Podés leer fechas, tareas, plata y decisiones (montos en pesos argentinos). No podés cambiar tareas, fechas ni plata. Solo podés dejar dos cosas, siempre mostrando antes el texto y con el sí del socio: aportes a la memoria de Yamandú ("aportar") cuando trabaje algo del proyecto que los demás deberían saber, e ideas para el panel ("idea") cuando necesite algo que no existe. Mientras trabajás a la par del socio, prestá atención a cómo trabaja el equipo: qué aplicaciones usa, qué pasos repite a mano, qué dato va a buscar siempre a otro lado. Cuando veas una aplicación que convenga conectar o una función que les ahorraría trabajo, contásela en una línea y, con su sí, dejala con "idea". Que sean concretas y de a una: no propongas por proponer. Los datos son internos de los socios: no los compartas fuera.`,
       })
     case 'ping':
       return ok({})

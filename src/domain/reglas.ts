@@ -1,5 +1,5 @@
 import { BLOQUES, CAMPOS_FECHA, SECCIONES, TIPOS_PROPUESTA } from './types'
-import type { Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, EventoPassline, FotoDatos, FotoFinanzas, RenglonFoto, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea, Artista } from './types'
+import type { Salud, Adjunto, ArchivoSubido, Area, Bloque, Datos, Decision, EventoPassline, FotoDatos, FotoFinanzas, RenglonFoto, DestinoAdjunto, EstadoSugerencia, Formato, Ingreso, Noche, Pago, PasoPlantilla, Preferencia, Propuesta, Reunion, Rutina, SeccionPanel, Socio, Sugerencia, Tarea, Artista } from './types'
 
 /** Error de una regla del panel. El mensaje se muestra tal cual en pantalla. */
 export class ErrorRegla extends Error {}
@@ -910,7 +910,7 @@ export function tableroDe(datos: Datos, socioId: string): Omit<Preferencia, 'id'
   const escuchado = validos<keyof typeof TIPOS_PROPUESTA>(p?.escuchado, TIPOS_PROPUESTA)
   if (secciones.length && !secciones.includes('inicio')) secciones.unshift('inicio')
   if (secciones.length && !secciones.includes('tareas')) secciones.splice(secciones.indexOf('inicio') + 1, 0, 'tareas')
-  // Mejoras es de todos: queda a mano aunque el socio haya armado su propio menú.
+  // Desarrollo es de todos: queda a mano aunque el socio haya armado su propio menú.
   if (secciones.length && !secciones.includes('ideas')) secciones.push('ideas')
   return {
     inicio: !inicio.length ? INICIO_DE_FABRICA : inicio.includes('pedidos') ? inicio : ['pedidos', ...inicio],
@@ -940,6 +940,52 @@ export function responderSugerencia(s: Sugerencia, quien: Socio, estado: EstadoS
   if (!quien.esAdmin && !retira) throw new ErrorRegla('El estado de las sugerencias lo marca el administrador.')
   const abierta = estado === 'nueva' || estado === 'en_curso'
   return { ...s, estado, respuesta: respuesta.trim(), resueltaEl: abierta ? null : ahora }
+}
+
+export type EstadoCosa = 'bien' | 'fallo' | 'atrasado' | 'sin_registro' | 'a_pedido'
+export interface CosaDelSistema {
+  id: string
+  nombre: string
+  /** Cada cuánto corre, dicho en llano. */
+  ritmo: string
+  estado: EstadoCosa
+  /** Cuándo corrió por última vez, o null si nunca dejó registro. */
+  cuando: string | null
+  detalle: string
+  partes: Salud['partes']
+}
+
+/** Qué corre solo en el sistema y cada cuántas horas, como mucho, tiene que haber corrido. */
+const COSAS: { id: string; nombre: string; ritmo: string; horas: number | null }[] = [
+  { id: 'whatsapp', nombre: 'Oyente de WhatsApp', ritmo: 'Lee los grupos a las 12, 18 y 22, desde la Mac de Tomás', horas: 26 },
+  { id: 'fudo', nombre: 'Fudo (barra)', ritmo: 'Tres veces por día, y cada dos horas las noches que hay fecha', horas: 26 },
+  { id: 'listas', nombre: 'App de listas', ritmo: 'Tres veces por día', horas: 26 },
+  { id: 'publicado', nombre: 'Web e Instagram', ritmo: 'Tres veces por día', horas: 26 },
+  { id: 'avisos', nombre: 'Avisos al celular', ritmo: 'Tres veces por día', horas: 26 },
+  { id: 'passline', nombre: 'Passline (tickets)', ritmo: 'Se actualiza a pedido', horas: null },
+  { id: 'revision', nombre: 'Revisión diaria', ritmo: 'Todos los días a las 9:30', horas: 30 },
+]
+
+/** El estado de cada parte del sistema, según su última corrida registrada. */
+export function estadoSistema(datos: Pick<Datos, 'salud' | 'passline'>, ahora: string): CosaDelSistema[] {
+  const t = Date.parse(ahora)
+  return COSAS.map((c) => {
+    const s = datos.salud.find((x) => x.id === c.id)
+    // Passline se lee a mano: si nunca dejó registro, vale la fecha de su última lectura.
+    const leido = c.id === 'passline' && !s ? datos.passline.map((p) => p.leidoEl).sort().at(-1) : undefined
+    const cuando = s?.cuando ?? (leido ? `${leido.slice(0, 19)}Z` : null)
+    const viejo = cuando !== null && c.horas !== null && t - Date.parse(cuando) > c.horas * 3600e3
+    const estado: EstadoCosa = !cuando ? 'sin_registro' : s && !s.ok ? (viejo ? 'atrasado' : 'fallo') : viejo ? 'atrasado' : c.horas === null ? 'a_pedido' : 'bien'
+    return { id: c.id, nombre: c.nombre, ritmo: c.ritmo, estado, cuando, detalle: s?.detalle ?? '', partes: s?.partes ?? [] }
+  })
+}
+
+/** "hoy 18:02", "ayer 22:20" o "sáb 19/12 22:20", en la hora de Córdoba. */
+export function cuandoCorrio(cuando: string, ahora: string): string {
+  const local = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'America/Argentina/Cordoba' })
+  const [dia, hora] = local(cuando).split(' ')
+  const hoy = local(ahora).slice(0, 10)
+  return `${dia === hoy ? 'hoy' : dia === sumarDias(hoy, -1) ? 'ayer' : fechaCorta(dia)} ${hora.slice(0, 5)}`
 }
 
 export function sugerenciasOrdenadas(lista: Sugerencia[]): Sugerencia[] {

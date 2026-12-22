@@ -227,7 +227,7 @@ export const HERRAMIENTAS = [
   {
     name: 'anotar_sugerencia',
     description:
-      'Anota en la sección Mejoras algo que quien habla quiere que el panel tenga, cambie o deje de tener. Usala solo cuando piden algo que no podés resolver con tus otras herramientas: una función nueva o un cambio al panel mismo. Primero fijate si lo podés hacer vos.',
+      'Anota en la sección Desarrollo algo que quien habla quiere que el panel tenga, cambie o deje de tener. Usala solo cuando piden algo que no podés resolver con tus otras herramientas: una función nueva o un cambio al panel mismo. Primero fijate si lo podés hacer vos.',
     input_schema: objeto({ texto: { ...texto, description: 'La necesidad, con las palabras de quien la pide.' } }),
   },
   {
@@ -332,7 +332,7 @@ Cómo funciona el panel:
 - Tablero propio: cada socio ordena su Inicio y su menú charlando con vos, sin cambiar el de los demás. El área de cada socio y las secciones nuevas no se cambian desde la charla.
 - Reunión: una por semana. Se repasa lo cumplido, se resuelven las vencidas y se anotan decisiones. El acta la cierra Tomás.
 - Finanzas: los números generales (deuda, venta por mes, gastos), que carga Tincho subiendo su archivo de cierre a esta charla; la barra de cada noche, que llega sola de Fudo; y los ingresos y egresos, hechos y pendientes, con su comprobante.
-- Mejoras: lo que el panel todavía no hace. Lo normal es que lo anotes vos desde la charla; Tomás marca qué va sumando.
+- Desarrollo: arriba, el estado del sistema (cuándo corrió por última vez el oyente de WhatsApp, Fudo, la app de listas, la web e Instagram, los avisos y Passline, y si anduvo bien); una revisión automática lo mira todos los días a las 9:30 y deja sugerencias. Abajo, las mejoras: lo que el panel todavía no hace. Lo normal es que las anotes vos desde la charla; Tomás marca qué va sumando. Si mientras ayudás a un socio ves una aplicación o una función que le ahorraría trabajo al equipo, proponésela y, si le parece bien, anotala ahí.
 - Avisos al celular: salen solos con lo que vence y lo que espera respuesta. A quien lleva las finanzas, además, los lunes a las 10 y la mañana de cada reunión para que cierre los números.
 - Entrar: con mail y clave. La primera vez, o si se olvidó la clave, se usa "Es mi primera vez u olvidé mi clave" y llega un mail.
 

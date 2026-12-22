@@ -5,13 +5,14 @@
 //
 //   node oyente/nube.mjs todo    pasada completa (12, 18 y 22)
 //   node oyente/nube.mjs fudo    repaso de la barra, solo si esta noche hay fecha en el panel
+//   node oyente/nube.mjs revision la revisión diaria del sistema (una vez por día, a la mañana)
 //   node oyente/nube.mjs numeros solo el recordatorio de cerrar los números (lunes y días de reunión, a las 10)
 //   node oyente/nube.mjs todo --sin-avisos   para probar sin que le suene el celular a nadie
 
 import { tmpdir } from 'node:os'
-import { MODELO, conectarPanel, fechaLocal, horaLocal, secreto } from './oyente.mjs'
+import { MODELO, anotarSalud, conectarPanel, fechaLocal, horaLocal, secreto } from './oyente.mjs'
 
-const modo = ['fudo', 'numeros'].includes(process.argv[2]) ? process.argv[2] : 'todo'
+const modo = ['fudo', 'numeros', 'revision'].includes(process.argv[2]) ? process.argv[2] : 'todo'
 const callado = () => {}
 // Red de seguridad: si un mensaje de error llegara a traer una clave, sale tapada.
 const CLAVES = Object.values(JSON.parse(process.env.OYENTE_CLAVES ?? '{}')).map(String).filter((c) => c.length > 5)
@@ -20,14 +21,19 @@ let sb
 const conectar = async () => (sb ??= await conectarPanel())
 let fallas = 0
 
+/** Cada paso deja anotado en el panel cuándo corrió y cómo le fue (pestaña Desarrollo). */
+const SALUD = { Fudo: 'fudo', Listas: 'listas', 'Web e Instagram': 'publicado', Avisos: 'avisos', 'Recordatorio de números': 'avisos' }
 async function paso(nombre, hacer) {
+  let falla = null
   try {
     await hacer()
     console.log(`${nombre}: listo.`)
   } catch (e) {
     fallas++
-    console.log(`${nombre}: falló (${tapar(e.message)}).`)
+    falla = tapar(e.message)
+    console.log(`${nombre}: falló (${falla}).`)
   }
+  if (SALUD[nombre]) await anotarSalud(await conectar().catch(() => null), SALUD[nombre], !falla, falla ?? 'Desde la nube')
 }
 
 /** Qué avisos se mandaron hoy, guardado en el panel para no repetirlos entre corridas. */
@@ -43,7 +49,7 @@ const estadoAvisos = {
   },
 }
 
-if (modo !== 'numeros') await paso('Fudo', async () => {
+if (modo !== 'numeros' && modo !== 'revision') await paso('Fudo', async () => {
   const { relevarFudo } = await import('./fudo.mjs')
   await relevarFudo({ conectar, apiKey: secreto('fudo-key'), apiSecret: secreto('fudo-secret'), siAbre: modo === 'fudo', log: callado })
 })
@@ -75,6 +81,12 @@ if (modo === 'numeros') await paso('Recordatorio de números', async () => {
   const { avisar } = await import('./avisar.mjs')
   const ahora = new Date()
   await avisar(await conectar(), fechaLocal(ahora), { estado: estadoAvisos, clavePrivada: secreto('vapid'), log: callado, hora: horaLocal(ahora), soloNumeros: true })
+})
+
+// Una vez por día: mira que todo esté corriendo, busca cosas raras en los datos y deja sugerencias en Desarrollo.
+if (modo === 'revision') await paso('Revisión diaria', async () => {
+  const { correrRevision } = await import('./revision.mjs')
+  await correrRevision({ conectar, claveClaude: () => secreto('anthropic'), modelo: MODELO, pruebas: process.env.PRUEBAS ?? '', tapar })
 })
 
 process.exitCode = fallas ? 1 : 0
