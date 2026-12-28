@@ -351,3 +351,6 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 
 .salud-partes { display: grid; gap: 4px; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tenue); overflow-wrap: anywhere; }
 .salud-partes .mal { color: var(--rojo); }
+
+/* Fechas: las noches de un mes, dentro de su desplegable */
+.lista.en-mes { padding: 0 12px 12px; }

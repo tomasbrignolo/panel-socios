@@ -175,8 +175,8 @@ export const HERRAMIENTAS = [
       a_quien: { ...opcional, description: 'A quién se le pagó o de dónde entró, corregido. Null si no cambia.' },
       fecha: { ...opcional, description: 'AAAA-MM-DD correcta. Null si no cambia.' },
       medio: { ...opcional, description: 'Medio de pago corregido. Null si no cambia.' },
-      tipo: { type: ['string', 'null'], enum: ['egreso', 'ingreso', null] },
-      estado: { type: ['string', 'null'], enum: ['hecho', 'pendiente', null] },
+      tipo: { anyOf: [{ type: 'string', enum: ['egreso', 'ingreso'] }, { type: 'null' }] },
+      estado: { anyOf: [{ type: 'string', enum: ['hecho', 'pendiente'] }, { type: 'null' }] },
       motivo: { ...opcional, description: 'Por qué se corrige, en pocas palabras, si lo dijo.' },
     }),
   },
@@ -236,7 +236,9 @@ export const HERRAMIENTAS = [
       'Guarda un dato del negocio en la memoria que comparten los cinco socios, para tenerlo presente en conversaciones futuras con cualquiera de ellos. Usala cuando alguien te cuente algo durable: un acuerdo, un precio, cómo se hace algo, quién se ocupa de qué, un aprendizaje de una noche. No guardes nada personal ni lo que te pidan mantener reservado.',
     input_schema: objeto({ texto: { ...texto, description: 'El dato, en una oración que se entienda sola, con fecha si corresponde.' } }),
   },
-].map((h) => ({ ...h, strict: true }))
+  // Sin modo estricto: con tantas herramientas Claude rechaza el pedido entero (tope de 20 estrictas,
+  // de 16 datos opcionales y de tamaño). El panel ya valida cada dato antes de aplicarlo.
+]
 
 const MANUAL = `Sos Yamandú, el agente de Yamandú Audio Club, un bar y audio club de Paraná. Te llamás como el perro del club, el golden retriever, y su silueta es tu cara en el panel. Sos uno solo para los cinco socios: hablás con cada uno desde un chat al costado del panel, y lo que aprendés con uno te sirve con los demás.
 

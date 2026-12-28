@@ -285,23 +285,34 @@ export function Tareas({ socioId }: { socioId?: string }) {
 export function Fechas() {
   const { datos, hoy } = useDatos()
   const [dia, setDia] = useState('')
-  const noches = datos.noches.filter((n) => n.dia >= hoy).sort((a, b) => (a.dia < b.dia ? -1 : 1))
-  const pasadas = datos.noches.filter((n) => n.dia < hoy).sort((a, b) => (a.dia < b.dia ? 1 : -1)).slice(0, 8)
-  const porMes = new Map<string, Noche[]>()
-  for (const n of noches) porMes.set(n.dia.slice(0, 7), [...(porMes.get(n.dia.slice(0, 7)) ?? []), n])
+  const limite = sumarDias(hoy, 21)
+  const noches = datos.noches.filter((n) => n.dia >= hoy && n.dia <= limite).sort((a, b) => (a.dia < b.dia ? -1 : 1))
+  // Todo el calendario, por año y por mes: los años que vienen van hacia adelante; los que ya pasaron, hacia atrás.
+  const esteAnio = hoy.slice(0, 4)
+  const anios = [...new Set(datos.noches.map((n) => n.dia.slice(0, 4)))].sort((a, b) => (a < b ? 1 : -1))
+  const delAnio = (anio: string) => {
+    const haciaAtras = anio <= esteAnio
+    const orden = (x: string, y: string) => (x === y ? 0 : (x < y) === haciaAtras ? 1 : -1)
+    const meses = new Map<string, Noche[]>()
+    for (const n of datos.noches.filter((x) => x.dia.startsWith(anio)).sort((x, y) => orden(x.dia, y.dia))) {
+      meses.set(n.dia.slice(0, 7), [...(meses.get(n.dia.slice(0, 7)) ?? []), n])
+    }
+    return [...meses]
+  }
+  const cuantas = (n: number) => (n === 1 ? '1 fecha' : `${n} fechas`)
   const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
   return (
     <>
       <header className="portada chica">
         <h1>Fechas</h1>
-        <p className="bajada">Viernes y sábados de las próximas ocho semanas. Tocá una noche para abrir su ficha.</p>
+        <p className="bajada">Las próximas tres semanas y, abajo, todo el calendario por año y por mes. Tocá una noche para abrir su ficha.</p>
       </header>
-      {[...porMes].map(([mes, lista]) => (
-        <Seccion key={mes} titulo={`${MES[Number(mes.slice(5)) - 1]} ${mes.slice(0, 4)}`}>
-          <ul className="lista">{lista.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
+      {noches.length > 0 && (
+        <Seccion titulo="Lo que viene">
+          <ul className="lista">{noches.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
         </Seccion>
-      ))}
+      )}
       <Seccion titulo="Otra fecha">
         <form
           className="renglon"
@@ -317,11 +328,32 @@ export function Fechas() {
           <button className="boton" disabled={!dia}>Abrir ficha</button>
         </form>
       </Seccion>
-      {pasadas.length > 0 && (
-        <Seccion titulo="Ya pasaron">
-          <ul className="lista">{pasadas.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
-        </Seccion>
-      )}
+      {anios.map((anio) => {
+        const meses = delAnio(anio)
+        return (
+          <details key={anio} className="plegable">
+            <summary>
+              <b>{anio}</b>
+              <small>{cuantas(meses.reduce((n, [, lista]) => n + lista.length, 0))}</small>
+            </summary>
+            <div className="plegable-cuerpo">
+              <ul className="meses">
+                {meses.map(([mes, lista]) => (
+                  <li key={mes}>
+                    <details>
+                      <summary>
+                        <b>{MES[Number(mes.slice(5)) - 1]}</b>
+                        <small>{cuantas(lista.length)}</small>
+                      </summary>
+                      <ul className="lista en-mes">{lista.map((n) => <FilaNoche key={n.id} n={n} />)}</ul>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        )
+      })}
     </>
   )
 }
