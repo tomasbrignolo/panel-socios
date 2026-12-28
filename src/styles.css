@@ -169,8 +169,22 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 .propuesta blockquote { margin: 4px 0; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.28); font-size: 0.9375rem; color: var(--tenue); overflow-wrap: anywhere; }
 .propuesta cite { display: block; margin-top: 4px; font-size: 0.75rem; font-style: normal; }
 .propuesta .renglon { margin-top: 4px; }
-.acta { padding: 16px 0; border-top: 1px solid var(--linea); }
-.acta h3 { font: 700 1.25rem/1.15 var(--titulo); letter-spacing: -0.02em; text-transform: capitalize; }
+/* Reunión: historial de actas por año y por mes */
+.actas-mes { margin-top: 8px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--panel); }
+.actas-mes > summary, .acta > summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.actas-mes > summary::-webkit-details-marker, .acta > summary::-webkit-details-marker { display: none; }
+.actas-mes > summary b::before, .acta > summary b::before { content: '+'; display: inline-block; width: 1.1em; color: var(--amarillo); }
+.actas-mes[open] > summary b::before, .acta[open] > summary b::before { content: '−'; }
+.actas-mes small, .acta > summary small { color: var(--tenue); font-size: 0.8125rem; }
+.acta { border-top: 1px solid var(--linea); }
+.acta > summary b { font-weight: 600; }
+.acta > summary b::first-letter { text-transform: uppercase; }
+.acta-cuerpo { padding: 0 16px 16px; }
+.acta-cuerpo h4 { margin: 16px 0 8px; font-size: 0.75rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tenue); }
+.acta-cuerpo .decisiones li { background: rgba(0, 0, 0, 0.28); }
+.acta-notas { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9375rem; line-height: 1.55; }
+.tema-accion { justify-self: start; }
+.tema-tratado { color: var(--tenue); }
 
 .ingreso { min-height: 100dvh; display: grid; place-content: center; justify-items: start; gap: 14px; padding: 24px; max-width: 440px; margin: 0 auto; }
 .ingreso h1 { font: 800 2.5rem/1.02 var(--titulo); letter-spacing: -0.035em; }

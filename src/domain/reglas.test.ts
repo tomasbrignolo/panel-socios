@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { ejecutarHerramienta } from '../asistente/herramientas'
 import {
   ErrorRegla,
+  actaDe,
+  actasPorMes,
+  marcarTema,
+  temasDeReunion,
   textoLista,
   crearSugerencia,
   responderSugerencia,
@@ -36,7 +40,7 @@ import {
   situacionNoche,
   sumarDias,
 } from './reglas'
-import type { Datos, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
+import type { Datos, Decision, Noche, Pago, PasoPlantilla, Propuesta, Reunion, Socio, Tarea } from './types'
 
 const AHORA = '2026-11-20T10:00:00'
 const HOY = '2026-11-20' // viernes
@@ -294,12 +298,54 @@ describe('semana y reunión', () => {
     const r = abrirReunion(datos(), HOY)
     expect(() => abrirReunion(datos({ reuniones: [r] }), HOY)).toThrow(ErrorRegla)
   })
-  it('el acta la cierra el administrador, con asistentes y sin vencidas pendientes', () => {
+  it('el acta la cierra el administrador y con asistentes', () => {
     const r: Reunion = { ...abrirReunion(datos(), HOY), asistentes: ['tomas', 'fabri'] }
     expect(() => cerrarReunion(r, socios[1], datos(), HOY, AHORA)).toThrow(/administrador/)
     expect(() => cerrarReunion({ ...r, asistentes: [] }, socios[0], datos(), HOY, AHORA)).toThrow(/quiénes/)
-    expect(() => cerrarReunion(r, socios[0], datos({ tareas: [propia('2026-11-18')] }), HOY, AHORA)).toThrow(/vencida/)
-    expect(cerrarReunion(r, socios[0], datos(), HOY, AHORA).cerrada).toBe(true)
+    const c = cerrarReunion(r, socios[0], datos(), HOY, AHORA)
+    expect(c.reunion.cerrada).toBe(true)
+    expect(c.reunion.pasaron).toEqual({ temas: [], tareas: [] })
+    expect(c.decisiones).toEqual([])
+  })
+  it('lo que no se trató pasa a la reunión siguiente y no se pierde', () => {
+    const r1: Reunion = { ...abrirReunion(datos(), HOY), id: 'r1', asistentes: ['tomas'] }
+    const tema = (id: string, extra: Partial<Decision> = {}): Decision => ({ ...crearDecision({ texto: id, reunion: r1, creadaPor: 'tomas', tipo: 'aviso' }, HOY), id, ...extra })
+    const viejo = tema('viejo', { dia: sumarDias(HOY, -10) })
+    const vencida = propia('2026-11-18')
+    let d = datos({ reuniones: [r1], decisiones: [tema('a'), tema('b'), viejo], tareas: [vencida] })
+    // Lo fresco se ve; lo viejo que nadie pasó, no.
+    expect(temasDeReunion(d, r1, HOY).pendientes.map((x) => x.id).sort()).toEqual(['a', 'b'])
+    // Se trata uno: queda en la reunión y deja de estar pendiente.
+    d = { ...d, decisiones: d.decisiones.map((x) => (x.id === 'a' ? marcarTema(x, r1, true) : x)) }
+    expect(temasDeReunion(d, r1, HOY).tratados.map((x) => x.id)).toEqual(['a'])
+    // Al cerrar, el que no se trató y la tarea vencida pasan, y el acta lo deja anotado.
+    const c = cerrarReunion(r1, socios[0], d, HOY, AHORA)
+    expect(c.reunion.pasaron).toEqual({ temas: ['b'], tareas: [vencida.id] })
+    expect(c.decisiones).toEqual([expect.objectContaining({ id: 'b', reunionId: null, estadoTema: 'pasa' })])
+    d = { ...d, reuniones: [c.reunion], decisiones: d.decisiones.map((x) => c.decisiones.find((y) => y.id === x.id) ?? x) }
+    const acta = actaDe(d, c.reunion)
+    expect(acta.tratados.map((x) => x.id)).toEqual(['a'])
+    expect(acta.temasQuePasaron.map((x) => x.id)).toEqual(['b'])
+    expect(acta.tareasQuePasaron.map((x) => x.id)).toEqual([vencida.id])
+    // La reunión siguiente lo trae aunque hayan pasado semanas, y sigue pasando hasta que se trate.
+    const despues = sumarDias(HOY, 30)
+    const r2: Reunion = { ...abrirReunion(d, despues), id: 'r2', asistentes: ['tomas'] }
+    d = { ...d, reuniones: [c.reunion, r2] }
+    expect(temasDeReunion(d, r2, despues).pendientes.map((x) => x.id)).toEqual(['b'])
+    expect(cerrarReunion(r2, socios[0], d, despues, AHORA).reunion.pasaron?.temas).toEqual(['b'])
+    d = { ...d, decisiones: d.decisiones.map((x) => (x.id === 'b' ? marcarTema(x, r2, true) : x)) }
+    expect(temasDeReunion(d, r2, despues).pendientes).toEqual([])
+    expect(cerrarReunion(r2, socios[0], d, despues, AHORA).reunion.pasaron?.temas).toEqual([])
+    // El acta vieja sigue mostrando lo que pasó en su momento.
+    expect(actaDe(d, c.reunion).temasQuePasaron.map((x) => x.id)).toEqual(['b'])
+  })
+  it('las actas cerradas se ordenan por año y por mes, de la más nueva a la más vieja', () => {
+    const acta = (id: string, dia: string, cerrada = true): Reunion => ({ id, dia, asistentes: ['tomas'], cerrada, cerradaEl: cerrada ? AHORA : null, notas: '' })
+    const d = datos({ reuniones: [acta('a', '2026-12-28'), acta('b', '2026-12-29'), acta('c', '2026-11-18'), acta('d', '2027-01-05'), acta('abierta', '2027-01-12', false)] })
+    expect(actasPorMes(d).map((a) => [a.anio, a.meses.map((m) => [m.mes, m.actas.map((r) => r.id)])])).toEqual([
+      ['2027', [['2027-01', ['d']]]],
+      ['2026', [['2026-12', ['b', 'a']], ['2026-11', ['c']]]],
+    ])
   })
   it('una reunión cerrada no admite decisiones nuevas', () => {
     const cerrada: Reunion = { id: 'r1', dia: HOY, asistentes: ['tomas'], cerrada: true, cerradaEl: AHORA, notas: '' }

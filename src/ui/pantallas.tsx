@@ -3,6 +3,9 @@ import { pedir } from '../asistente/cliente'
 import { estadoDelPanel } from '../asistente/estado'
 import { useDatos } from '../data/useDatos'
 import {
+  actaDe,
+  actasPorMes,
+  temasDeReunion,
   escuchadoPara,
   esVencida,
   estaAbierta,
@@ -364,11 +367,10 @@ export function Reunion() {
   const [resp, setResp] = useState('')
   const abierta = reunionAbierta(datos)
   const repaso = repasoReunion(datos, hoy)
-  const cerradas = datos.reuniones.filter((r) => r.cerrada).sort((a, b) => (a.dia < b.dia ? 1 : -1))
   const deLaReunion = abierta ? datos.decisiones.filter((d) => d.reunionId === abierta.id).sort((x, y) => (x.dia < y.dia ? 1 : -1)) : []
   const decisiones = deLaReunion.filter((d) => d.tipo !== 'aviso')
-  // Los temas hablados en los grupos solo se muestran frescos: lo viejo ya se resolvió o quedó atrás.
-  const paraDefinir = deLaReunion.filter((d) => d.tipo === 'aviso' && d.dia >= sumarDias(hoy, -3))
+  // Los temas hablados en los grupos entran frescos; lo que no se trata pasa a la reunión siguiente.
+  const temas = abierta ? temasDeReunion(datos, abierta, hoy) : { pendientes: [], tratados: [] }
   const totalVencidas = repaso.porSocio.reduce((n, s) => n + s.vencidas.length, 0)
   const nombre = (id: string | null) => datos.socios.find((s) => s.id === id)?.nombre
 
@@ -388,24 +390,7 @@ export function Reunion() {
             <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small><Adjuntos destino="decision" id={d.id} /></li>)}</ul>
           </Seccion>
         )}
-        <Seccion titulo="Actas anteriores">
-          {cerradas.length === 0 ? (
-            <Vacio>Todavía no hay actas. La primera reunión deja la primera.</Vacio>
-          ) : (
-            cerradas.map((r) => (
-              <article key={r.id} className="acta">
-                <h3>{fechaLarga(r.dia)}</h3>
-                <p className="nota">Estuvieron: {r.asistentes.map(nombre).join(', ')}</p>
-                <ul className="decisiones">
-                  {datos.decisiones.filter((d) => d.reunionId === r.id).map((d) => (
-                    <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}<Adjuntos destino="decision" id={d.id} /></li>
-                  ))}
-                </ul>
-                {r.notas && <p className="nota">{r.notas}</p>}
-              </article>
-            ))
-          )}
-        </Seccion>
+        <Actas />
       </>
     )
   }
@@ -475,10 +460,31 @@ export function Reunion() {
             <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small><Adjuntos destino="decision" id={d.id} /></li>)}</ul>
           </>
         )}
-        {paraDefinir.length > 0 && (
+        {temas.pendientes.length > 0 && (
           <>
-            <p className="nota">Para definir hoy — se habló en los grupos estos días:</p>
-            <ul className="decisiones">{paraDefinir.map((d) => <li key={d.id}>{d.texto}<small>{fechaCorta(d.dia)}</small></li>)}</ul>
+            <p className="nota">Para definir hoy. Lo que no se trate pasa solo a la próxima reunión:</p>
+            <ul className="decisiones">
+              {temas.pendientes.map((d) => (
+                <li key={d.id}>
+                  {d.texto}
+                  <small>{fechaCorta(d.dia)}{d.estadoTema === 'pasa' && ' · viene de una reunión anterior'}</small>
+                  <button className="enlace tema-accion" onClick={() => acciones.marcarTema(d, true)}>Ya se trató</button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {temas.tratados.length > 0 && (
+          <>
+            <p className="nota">Tratado en esta reunión:</p>
+            <ul className="decisiones">
+              {temas.tratados.map((d) => (
+                <li key={d.id} className="tema-tratado">
+                  {d.texto}
+                  <button className="enlace tema-accion" onClick={() => acciones.marcarTema(d, false)}>Volver a pendiente</button>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         {decisiones.length > 0 && <p className="nota">Ya decidido:</p>}
@@ -516,8 +522,8 @@ export function Reunion() {
       <Seccion titulo="5 · Cerrar">
         <textarea
           className="campo-grande"
-          rows={2}
-          placeholder="Notas de la reunión (opcional)"
+          rows={8}
+          placeholder="Resumen y notas de la reunión. Queda en el acta para consultarlo después."
           defaultValue={abierta.notas}
           onBlur={(e) => e.target.value !== abierta.notas && acciones.guardarReunion({ ...abierta, notas: e.target.value })}
           aria-label="Notas"
@@ -525,8 +531,98 @@ export function Reunion() {
         <button className="boton primario grande" onClick={() => acciones.cerrarReunion(abierta)}>Cerrar el acta</button>
         <p className="nota">
           {yo?.esAdmin ? 'Una vez cerrada no se modifica.' : 'El acta la cierra Tomás. Una vez cerrada no se modifica.'}
+          {' '}Lo que quede sin tratar y las tareas vencidas sin resolver pasan a la próxima reunión.
         </p>
       </Seccion>
+      <Actas />
     </>
+  )
+}
+
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+/** El historial: todas las actas cerradas, por año y por mes, para abrirlas y consultarlas. */
+function Actas() {
+  const { datos } = useDatos()
+  const anios = actasPorMes(datos)
+  const nombre = (id: string | null) => datos.socios.find((s) => s.id === id)?.nombre
+  const cuantas = (n: number) => (n === 1 ? '1 reunión' : `${n} reuniones`)
+  if (anios.length === 0) {
+    return (
+      <Seccion titulo="Reuniones anteriores">
+        <Vacio>Todavía no hay actas. La primera reunión deja la primera.</Vacio>
+      </Seccion>
+    )
+  }
+  return (
+    <Seccion titulo="Reuniones anteriores">
+      {anios.map(({ anio, meses }, i) => (
+        <details key={anio} className="plegable" open={i === 0}>
+          <summary>
+            <b>{anio}</b>
+            <small>{cuantas(meses.reduce((n, m) => n + m.actas.length, 0))}</small>
+          </summary>
+          <div className="plegable-cuerpo">
+            {meses.map(({ mes, actas }) => (
+              <details key={mes} className="actas-mes" open={i === 0 && mes === meses[0].mes}>
+                <summary>
+                  <b>{MESES[Number(mes.slice(5)) - 1]}</b>
+                  <small>{cuantas(actas.length)}</small>
+                </summary>
+                {actas.map((r) => {
+                  const a = actaDe(datos, r)
+                  const pasaron = a.temasQuePasaron.length + a.tareasQuePasaron.length
+                  return (
+                    <details key={r.id} className="acta">
+                      <summary>
+                        <b>{fechaLarga(r.dia)}</b>
+                        <small>
+                          {a.decisiones.length === 1 ? '1 decisión' : `${a.decisiones.length} decisiones`}
+                          {pasaron > 0 && ` · ${pasaron === 1 ? '1 pendiente pasó' : `${pasaron} pendientes pasaron`} a la siguiente`}
+                        </small>
+                      </summary>
+                      <div className="acta-cuerpo">
+                        <p className="nota">Estuvieron: {r.asistentes.map(nombre).join(', ')}</p>
+                        {r.notas && (
+                          <>
+                            <h4>Resumen</h4>
+                            <p className="acta-notas">{r.notas}</p>
+                          </>
+                        )}
+                        <h4>Decisiones</h4>
+                        {a.decisiones.length === 0 ? (
+                          <p className="nota">No se anotó ninguna decisión.</p>
+                        ) : (
+                          <ul className="decisiones">
+                            {a.decisiones.map((d) => (
+                              <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}<Adjuntos destino="decision" id={d.id} /></li>
+                            ))}
+                          </ul>
+                        )}
+                        {a.tratados.length > 0 && (
+                          <>
+                            <h4>Se trató</h4>
+                            <ul className="decisiones">{a.tratados.map((d) => <li key={d.id}>{d.texto}</li>)}</ul>
+                          </>
+                        )}
+                        {pasaron > 0 && (
+                          <>
+                            <h4>No se trató y pasó a la reunión siguiente</h4>
+                            <ul className="decisiones">
+                              {a.temasQuePasaron.map((d) => <li key={d.id}>{d.texto}</li>)}
+                              {a.tareasQuePasaron.map((t) => <li key={t.id}>{t.titulo}<small>Tarea vencida de {nombre(t.responsableId)}</small></li>)}
+                            </ul>
+                          </>
+                        )}
+                      </div>
+                    </details>
+                  )
+                })}
+              </details>
+            ))}
+          </div>
+        </details>
+      ))}
+    </Seccion>
   )
 }

@@ -120,6 +120,8 @@ export interface Reunion {
   cerrada: boolean
   cerradaEl: string | null
   notas: string
+  /** Lo que no se trató y siguió para la reunión siguiente. Se anota al cerrar el acta. */
+  pasaron?: { temas: string[]; tareas: string[] }
 }
 
 export interface Decision {
@@ -131,6 +133,8 @@ export interface Decision {
   dia: string
   creadaPor: string
   tipo: 'decision' | 'aviso'
+  /** Solo para temas a definir: 'pasa' = no se trató y sigue para la próxima reunión; 'tratado' = ya se habló. */
+  estadoTema?: 'pasa' | 'tratado' | null
 }
 
 export type TipoPropuesta = 'tarea_nueva' | 'tarea_cumplida' | 'dato_fecha' | 'decision' | 'pago' | 'aviso' | 'responsable'

@@ -17,6 +17,7 @@ interface Acciones {
   abrirReunion(): void
   guardarReunion(r: Reunion): void
   cerrarReunion(r: Reunion): void
+  marcarTema(d: Decision, tratado: boolean): void
   decidir(p: { texto: string; responsableId?: string | null; tipo?: Decision['tipo'] }): void
   confirmarPropuesta(p: Propuesta): void
   descartarPropuesta(p: Propuesta): void
@@ -229,8 +230,20 @@ export function ProveedorDatos({ children }: { children: ReactNode }) {
         }),
       cerrarReunion: (r) =>
         intentar(() => {
-          guardar({ reuniones: filas([R.cerrarReunion(r, yo!, datos, hoy, ahora())]) })
-          avisar('Acta cerrada. Quedó guardada.')
+          const c = R.cerrarReunion(r, yo!, datos, hoy, ahora())
+          // Primero se sueltan los temas que pasan a la próxima: con el acta ya cerrada la base no deja tocarlos.
+          ;(async () => {
+            if (c.decisiones.length) await guardarYEsperar({ decisiones: filas(c.decisiones) })
+            await guardarYEsperar({ reuniones: filas([c.reunion]) })
+            const n = c.decisiones.length + (c.reunion.pasaron?.tareas.length ?? 0)
+            avisar(n === 0 ? 'Acta cerrada. Quedó guardada.' : `Acta cerrada. ${n === 1 ? 'Pasa 1 pendiente' : `Pasan ${n} pendientes`} a la próxima reunión.`)
+          })().catch((e) => avisar(e instanceof Error ? e.message : 'No se pudo cerrar el acta.'))
+        }),
+      marcarTema: (d, tratado) =>
+        intentar(() => {
+          const r = abierta()
+          if (!r) throw new R.ErrorRegla('No hay una reunión abierta.')
+          guardar({ decisiones: filas([R.marcarTema(d, r, tratado)]) })
         }),
       decidir: (p) =>
         intentar(() => guardar({ decisiones: filas([R.crearDecision({ ...p, reunion: abierta(), creadaPor: yo!.id }, hoy)]) })),

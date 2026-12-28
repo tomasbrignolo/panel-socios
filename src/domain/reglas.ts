@@ -482,20 +482,87 @@ export function abrirReunion(datos: Datos, hoy: string): Reunion {
   return { id: nuevoId('r'), dia: hoy, asistentes: [], cerrada: false, cerradaEl: null, notas: '' }
 }
 
-/** El acta la cierra el administrador, y no puede quedar ninguna vencida sin resolver. */
-export function cerrarReunion(r: Reunion, quien: Socio, datos: Datos, hoy: string, ahora: string): Reunion {
+/** Días que un tema hablado en los grupos se muestra solo, sin que nadie lo haya pasado de una reunión a otra. */
+const DIAS_TEMA_FRESCO = 3
+
+export interface TemasReunion {
+  /** Para definir hoy: lo fresco de esta reunión y lo que viene sin tratar de las anteriores. */
+  pendientes: Decision[]
+  /** Lo que ya se habló en esta reunión. */
+  tratados: Decision[]
+}
+
+/** Los temas a definir de una reunión abierta. Lo que no se trata no se pierde: pasa a la siguiente. */
+export function temasDeReunion(datos: Datos, r: Reunion, hoy: string): TemasReunion {
+  const temas = datos.decisiones.filter((d) => d.tipo === 'aviso')
+  const orden = (x: Decision, y: Decision) => (x.dia < y.dia ? 1 : x.dia > y.dia ? -1 : 0)
+  return {
+    pendientes: temas
+      .filter((d) => d.estadoTema === 'pasa' || (d.reunionId === r.id && d.estadoTema !== 'tratado' && d.dia >= sumarDias(hoy, -DIAS_TEMA_FRESCO)))
+      .sort(orden),
+    tratados: temas.filter((d) => d.reunionId === r.id && d.estadoTema === 'tratado').sort(orden),
+  }
+}
+
+/** Marca un tema como tratado en la reunión abierta, o lo devuelve a pendiente. */
+export function marcarTema(d: Decision, r: Reunion, tratado: boolean): Decision {
+  if (d.tipo !== 'aviso') throw new ErrorRegla('Eso ya es una decisión tomada.')
+  if (r.cerrada) throw new ErrorRegla('Esa reunión ya está cerrada.')
+  return tratado ? { ...d, reunionId: r.id, estadoTema: 'tratado' } : { ...d, reunionId: null, estadoTema: 'pasa' }
+}
+
+/**
+ * El acta la cierra el administrador. Lo que no se trató no se cierra ni se borra:
+ * los temas sin tratar y las tareas vencidas sin resolver pasan a la reunión siguiente,
+ * y el acta deja anotado cuáles fueron.
+ */
+export function cerrarReunion(r: Reunion, quien: Socio, datos: Datos, hoy: string, ahora: string): { reunion: Reunion; decisiones: Decision[] } {
   if (r.cerrada) throw new ErrorRegla('Esta reunión ya está cerrada.')
   if (!quien.esAdmin) throw new ErrorRegla('El acta la cierra el administrador.')
   if (r.asistentes.length === 0) throw new ErrorRegla('Marcá quiénes estuvieron en la reunión.')
-  const sinResolver = datos.tareas.filter((t) => esVencida(t, hoy)).length
-  if (sinResolver > 0) {
-    throw new ErrorRegla(
-      sinResolver === 1
-        ? 'Queda 1 tarea vencida sin resolver. Reprogramala, pasásela a otro o descartala.'
-        : `Quedan ${sinResolver} tareas vencidas sin resolver. Reprogramalas, pasáselas a otro o descartalas.`,
-    )
+  const pasan = temasDeReunion(datos, r, hoy).pendientes.map((d): Decision => ({ ...d, reunionId: null, estadoTema: 'pasa' }))
+  const vencidas = datos.tareas.filter((t) => esVencida(t, hoy)).sort(porFecha)
+  return {
+    reunion: { ...r, cerrada: true, cerradaEl: ahora, pasaron: { temas: pasan.map((d) => d.id), tareas: vencidas.map((t) => t.id) } },
+    decisiones: pasan,
   }
-  return { ...r, cerrada: true, cerradaEl: ahora }
+}
+
+export interface Acta {
+  reunion: Reunion
+  decisiones: Decision[]
+  tratados: Decision[]
+  temasQuePasaron: Decision[]
+  tareasQuePasaron: Tarea[]
+}
+
+/** Todo lo que dejó una reunión cerrada, para consultarlo después. */
+export function actaDe(datos: Datos, r: Reunion): Acta {
+  const suyas = datos.decisiones.filter((d) => d.reunionId === r.id)
+  const porId = <T extends { id: string }>(lista: T[], ids: string[] = []) => ids.map((id) => lista.find((x) => x.id === id)).filter((x): x is T => !!x)
+  return {
+    reunion: r,
+    decisiones: suyas.filter((d) => d.tipo !== 'aviso'),
+    tratados: suyas.filter((d) => d.tipo === 'aviso' && d.estadoTema === 'tratado'),
+    temasQuePasaron: porId(datos.decisiones, r.pasaron?.temas),
+    tareasQuePasaron: porId(datos.tareas, r.pasaron?.tareas),
+  }
+}
+
+/** Las actas cerradas por año y por mes, de la más nueva a la más vieja. */
+export function actasPorMes(datos: Datos): { anio: string; meses: { mes: string; actas: Reunion[] }[] }[] {
+  const cerradas = datos.reuniones.filter((r) => r.cerrada).sort((a, b) => (a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0))
+  const anios: { anio: string; meses: { mes: string; actas: Reunion[] }[] }[] = []
+  for (const r of cerradas) {
+    const anio = r.dia.slice(0, 4)
+    const mes = r.dia.slice(0, 7)
+    let a = anios.find((x) => x.anio === anio)
+    if (!a) anios.push((a = { anio, meses: [] }))
+    let m = a.meses.find((x) => x.mes === mes)
+    if (!m) a.meses.push((m = { mes, actas: [] }))
+    m.actas.push(r)
+  }
+  return anios
 }
 
 export function crearDecision(
