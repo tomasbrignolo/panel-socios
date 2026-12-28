@@ -469,7 +469,11 @@ export function repasoReunion(datos: Datos, hoy: string): Repaso {
       situacion: situacionNoche(noche, datos.tareas, hoy),
       faltan: faltantes(noche, datos.tareas, hoy),
     })),
-    fueraDeReunion: datos.decisiones.filter((d) => !d.reunionId && d.dia >= desde),
+    // Solo decisiones (los avisos son información, no algo para definir) y solo lo
+    // de la última semana: lo más viejo ya se resolvió o quedó atrás.
+    fueraDeReunion: datos.decisiones
+      .filter((d) => !d.reunionId && d.tipo !== 'aviso' && d.dia >= desde && d.dia >= sumarDias(hoy, -7))
+      .sort((x, y) => (x.dia < y.dia ? 1 : -1)),
   }
 }
 

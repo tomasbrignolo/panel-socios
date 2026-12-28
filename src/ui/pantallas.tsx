@@ -333,7 +333,10 @@ export function Reunion() {
   const abierta = reunionAbierta(datos)
   const repaso = repasoReunion(datos, hoy)
   const cerradas = datos.reuniones.filter((r) => r.cerrada).sort((a, b) => (a.dia < b.dia ? 1 : -1))
-  const decisiones = abierta ? datos.decisiones.filter((d) => d.reunionId === abierta.id) : []
+  const deLaReunion = abierta ? datos.decisiones.filter((d) => d.reunionId === abierta.id).sort((x, y) => (x.dia < y.dia ? 1 : -1)) : []
+  const decisiones = deLaReunion.filter((d) => d.tipo !== 'aviso')
+  // Los temas hablados en los grupos solo se muestran frescos: lo viejo ya se resolvió o quedó atrás.
+  const paraDefinir = deLaReunion.filter((d) => d.tipo === 'aviso' && d.dia >= sumarDias(hoy, -3))
   const totalVencidas = repaso.porSocio.reduce((n, s) => n + s.vencidas.length, 0)
   const nombre = (id: string | null) => datos.socios.find((s) => s.id === id)?.nombre
 
@@ -349,7 +352,7 @@ export function Reunion() {
           <button className="boton primario grande" onClick={acciones.abrirReunion}>Abrir la reunión de hoy</button>
         </header>
         {repaso.fueraDeReunion.length > 0 && (
-          <Seccion titulo="Anotado fuera de reunión">
+          <Seccion titulo="Para definir en la reunión">
             <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small><Adjuntos destino="decision" id={d.id} /></li>)}</ul>
           </Seccion>
         )}
@@ -436,10 +439,17 @@ export function Reunion() {
       <Seccion titulo="4 · Decisiones">
         {repaso.fueraDeReunion.length > 0 && (
           <>
-            <p className="nota">Anotado fuera de reunión, para confirmar acá:</p>
+            <p className="nota">Se habló en los grupos esta semana y falta definirlo acá:</p>
             <ul className="decisiones">{repaso.fueraDeReunion.map((d) => <li key={d.id}>{d.texto}<small>{nombre(d.creadaPor)} · {fechaCorta(d.dia)}</small><Adjuntos destino="decision" id={d.id} /></li>)}</ul>
           </>
         )}
+        {paraDefinir.length > 0 && (
+          <>
+            <p className="nota">Para definir hoy — se habló en los grupos estos días:</p>
+            <ul className="decisiones">{paraDefinir.map((d) => <li key={d.id}>{d.texto}<small>{fechaCorta(d.dia)}</small></li>)}</ul>
+          </>
+        )}
+        {decisiones.length > 0 && <p className="nota">Ya decidido:</p>}
         <ul className="decisiones">
           {decisiones.map((d) => (
             <li key={d.id}>{d.texto}{d.responsableId && <small>A cargo de {nombre(d.responsableId)}</small>}<Adjuntos destino="decision" id={d.id} /></li>
