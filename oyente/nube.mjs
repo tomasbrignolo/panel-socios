@@ -71,6 +71,12 @@ if (modo === 'todo') {
     const { error } = await (await conectar()).rpc('cerrar_noches_pasadas')
     if (error) throw new Error(error.message)
   })
+  // Para que no queden tareas ya hechas o viejas esperando a que alguien las confirme (supabase/limpieza.sql).
+  await paso('Limpieza', async () => {
+    const { limpiar } = await import('./limpieza.mjs')
+    const r = await limpiar({ conectar, claveClaude: () => secreto('anthropic'), modelo: MODELO, log: (x) => console.log(`   ${tapar(x)}`) })
+    if (r.cumplidas || r.cerradas.length) console.log(`   ${r.cumplidas} escuchadas como cumplidas, ${r.cerradas.length} cerradas por el repaso.`)
+  })
   if (!process.argv.includes('--sin-avisos')) await paso('Avisos', async () => {
     const { avisar } = await import('./avisar.mjs')
     await avisar(await conectar(), hoy, { estado: estadoAvisos, clavePrivada: secreto('vapid'), log: callado, hora: horaLocal(new Date()) })

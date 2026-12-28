@@ -38,7 +38,8 @@ export interface Tarea {
   nocheId: string | null
   /** Clave del paso de plantilla que la generó, si viene de un checklist. */
   paso: string | null
-  origen: 'manual' | 'checklist' | 'oyente' | 'rutina'
+  /** 'yamandu': la armó el agente sin que la pidiera un socio. */
+  origen: 'manual' | 'checklist' | 'oyente' | 'rutina' | 'yamandu'
   creadaEl: string
   historial: Movimiento[]
 }

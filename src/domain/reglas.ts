@@ -622,10 +622,13 @@ export function confirmarPropuesta(p: Propuesta, datos: Datos, yo: Socio, hoy: s
   if (p.tipo === 'tarea_nueva') {
     if (!esSocio(d.responsableId)) throw new ErrorRegla('Falta saber de quién es la tarea. Cargala a mano y descartá esta propuesta.')
     const socio = datos.socios.find((s) => s.id === d.responsableId)!
-    const tarea = crearTarea(
-      { titulo: d.titulo || p.resumen, responsableId: socio.id, creadorId: autor, area: socio.area, fechaCompromiso: d.fecha, origen: 'oyente' },
+    // Si no la pidió un socio, la tarea es de Yamandú: no se le adjudica a quien tenía el panel abierto.
+    const deYamandu = !esSocio(p.dijo)
+    const creada = crearTarea(
+      { titulo: d.titulo || p.resumen, responsableId: socio.id, creadorId: autor, area: socio.area, fechaCompromiso: d.fecha, origen: deYamandu ? 'yamandu' : 'oyente' },
       ahora,
     )
+    const tarea = deYamandu ? { ...creada, historial: creada.historial.map((m, i) => (i === 0 ? { ...m, por: 'yamandu' } : m)) } : creada
     return { propuestas: [cerrada], tareas: [tarea] }
   }
 

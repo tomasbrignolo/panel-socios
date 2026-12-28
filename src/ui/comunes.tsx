@@ -65,7 +65,7 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
           <span className="tarea-titulo">{t.titulo}</span>
           <span className="tarea-meta">
             {mostrarDueno && <b>{dueno?.nombre}</b>}
-            {t.estado === 'propuesta' && <em className="chip propuesta">Sin fecha · la pidió {creador?.nombre}</em>}
+            {t.estado === 'propuesta' && <em className="chip propuesta">Sin fecha · {t.origen === 'yamandu' ? 'la sugirió Yamandú' : `la pidió ${creador?.nombre ?? 'Yamandú'}`}</em>}
             {t.estado === 'en_curso' && <span className={vencida ? 'chip vencida' : ''}>{vencida ? `Venció ${fechaCorta(t.fechaCompromiso)}` : fechaCorta(t.fechaCompromiso)}</span>}
             {t.estado === 'hecha' && <span>Hecha {fechaCorta(t.hechaEl)}</span>}
             {t.estado === 'descartada' && <span>Descartada</span>}
@@ -134,7 +134,7 @@ export function FilaTarea({ t, enReunion, mostrarDueno }: { t: Tarea; enReunion?
             {t.historial.map((m, i) => (
               <li key={i}>
                 <time>{fechaCorta(m.cuando.slice(0, 10))}</time>
-                <span>{datos.socios.find((s) => s.id === m.por)?.nombre ?? '—'}: {m.que}</span>
+                <span>{datos.socios.find((s) => s.id === m.por)?.nombre ?? (m.por === 'yamandu' ? 'Yamandú' : '—')}: {m.que}</span>
               </li>
             ))}
           </ol>
