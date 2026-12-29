@@ -4,7 +4,7 @@ import type { FichaSocio } from '../domain/types'
 export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
   "tomas": {
     "rol": "Comunicación, publicidad y atención digital",
-    "resumen": "Es la voz del club hacia afuera: lo que se publica, lo que se paga en pauta y lo que se le responde a la gente que escribe. También administra este panel.",
+    "resumen": "Es la voz del club hacia afuera: lo que se publica, lo que se paga en pauta y todo el camino de la gente hasta la puerta: consultas, reservas, tickets y listas. También administra este panel.",
     "seOcupa": [
       {
         "titulo": "Comunicación",
@@ -16,7 +16,19 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
       },
       {
         "titulo": "Atención al cliente digital",
-        "detalle": "Los mensajes que llegan por Instagram y WhatsApp: reservas, consultas de precios y horarios, y el envío de tickets a quien compró."
+        "detalle": "Los mensajes que llegan por Instagram y WhatsApp: consultas de precios, horarios y todo lo que pregunta la gente."
+      },
+      {
+        "titulo": "Reservas",
+        "detalle": "Las reservas de mesas, cumpleaños y grupos: las toma, las confirma y las deja anotadas para la noche."
+      },
+      {
+        "titulo": "Ticketera",
+        "detalle": "Arma cada evento en la ticketera: tickets, precios, links y el envío de tickets a quien compró."
+      },
+      {
+        "titulo": "Listas",
+        "detalle": "La app de listas: las listas de cada noche, los anotados y lo que se necesita en la puerta."
       },
       {
         "titulo": "Panel de socios",
@@ -25,7 +37,7 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
     ],
     "cruces": [
       "Con Toffo: necesita el line, los horarios y los press kits a tiempo para poder publicar.",
-      "Con Fabri: necesita los links de la ticketera y lo acordado con cada sponsor para comunicarlo. Si una reserva es un cumpleaños o un evento para armar, se la pasa a Fabri.",
+      "Con Fabri: necesita lo acordado con cada sponsor para comunicarlo, y le avisa cuánta gente se espera por tickets, listas y reservas para que arme el personal y la barra.",
       "Con Tincho: el presupuesto de pauta de cada fecha."
     ]
   },
@@ -46,18 +58,14 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
         "detalle": "El personal de cada noche, los horarios, el registro de quién trabajó y cualquier tema con el equipo."
       },
       {
-        "titulo": "Operación de la noche",
-        "detalle": "La puerta y el ingreso, la ticketera (eventos, tickets y links) y la app de listas."
-      },
-      {
-        "titulo": "Productoras y eventos",
-        "detalle": "Las coproducciones con otras productoras, los cumpleaños y los eventos privados."
+        "titulo": "Productoras",
+        "detalle": "Las coproducciones con otras productoras y lo que se acuerda con cada una."
       }
     ],
     "cruces": [
       "Con Tincho: le pasa los pedidos y lo que hay que pagarle a cada proveedor y a cada empleado; Tincho define cuándo y con qué se paga.",
       "Con Berni: el armado de técnica cuando una noche lo necesita.",
-      "Con Tomás: le pasa los links de la ticketera y lo que hay que comunicar de cada sponsor. Las ticketeras hoy las operan entre los dos; falta definir quién las lleva."
+      "Con Tomás: le pasa lo que hay que comunicar de cada sponsor y recibe de él cuánta gente se espera cada noche."
     ]
   },
   "tincho": {

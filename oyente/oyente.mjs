@@ -259,7 +259,7 @@ export function rolesDe(socios) {
 
 // ---------- Claude ----------
 
-const INSTRUCCIONES = `Sos el asistente de Yamandú Audio Club, un bar y audio club de Paraná con cinco socios amigos: Tomás (comunicación, publicidad y atención digital), Fabri (proveedores, sponsors y empleados), Tincho (contabilidad, finanzas y bancos), Berni (mantenimiento y puesta en escena) y Agustín (agenda). Tienen un panel donde cargan tareas, fichas de cada fecha y decisiones, pero hablan todo por un grupo de WhatsApp. Vas a leer un tramo de ese grupo y proponer qué debería quedar anotado en el panel.
+const INSTRUCCIONES = `Sos el asistente de Yamandú Audio Club, un bar y audio club de Paraná con cinco socios amigos: Tomás (comunicación, publicidad, atención digital, reservas, ticketera y listas), Fabri (proveedores, sponsors y empleados), Tincho (contabilidad, finanzas y bancos), Berni (mantenimiento y puesta en escena) y Agustín (agenda). Tienen un panel donde cargan tareas, fichas de cada fecha y decisiones, pero hablan todo por un grupo de WhatsApp. Vas a leer un tramo de ese grupo y proponer qué debería quedar anotado en el panel.
 
 Lo que propongas entra solo al panel, sin que nadie lo confirme: los socios no quieren trabajar en dos lugares. Por eso cada propuesta tiene que estar bien fundada, y cuando falta un dato menor elegís la lectura más probable en vez de frenar.
 
