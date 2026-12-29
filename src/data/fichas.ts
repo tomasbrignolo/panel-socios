@@ -20,7 +20,7 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
       },
       {
         "titulo": "Reservas",
-        "detalle": "Las reservas de mesas, cumpleaños y grupos: las toma, las confirma y las deja anotadas para la noche."
+        "detalle": "Las reservas de mesas y grupos: las toma, las confirma y las deja anotadas para la noche."
       },
       {
         "titulo": "Ticketera",
@@ -37,7 +37,7 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
     ],
     "cruces": [
       "Con Toffo: necesita el line, los horarios y los press kits a tiempo para poder publicar.",
-      "Con Fabri: necesita lo acordado con cada sponsor para comunicarlo, y le avisa cuánta gente se espera por tickets, listas y reservas para que arme el personal y la barra.",
+      "Con Fabri: necesita lo acordado con cada sponsor para comunicarlo, y le avisa cuánta gente se espera por tickets, listas y reservas para que arme el personal y la barra. Si una consulta es por un cumpleaños o un evento privado, se la pasa a él.",
       "Con Tincho: el presupuesto de pauta de cada fecha."
     ]
   },
@@ -58,14 +58,14 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
         "detalle": "El personal de cada noche, los horarios, el registro de quién trabajó y cualquier tema con el equipo."
       },
       {
-        "titulo": "Productoras",
-        "detalle": "Las coproducciones con otras productoras y lo que se acuerda con cada una."
+        "titulo": "Eventos privados y cumpleaños",
+        "detalle": "Los cumpleaños y los eventos privados: lo que se acuerda con quien festeja y lo que hace falta para esa noche."
       }
     ],
     "cruces": [
       "Con Tincho: le pasa los pedidos y lo que hay que pagarle a cada proveedor y a cada empleado; Tincho define cuándo y con qué se paga.",
       "Con Berni: el armado de técnica cuando una noche lo necesita.",
-      "Con Tomás: le pasa lo que hay que comunicar de cada sponsor y recibe de él cuánta gente se espera cada noche."
+      "Con Tomás: le pasa lo que hay que comunicar de cada sponsor y recibe de él cuánta gente se espera cada noche y las consultas por cumpleaños y eventos privados."
     ]
   },
   "tincho": {
@@ -128,6 +128,10 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
       {
         "titulo": "Artistas",
         "detalle": "El trato con DJs y bandas: confirmaciones, lo que cada uno necesita y sus press kits."
+      },
+      {
+        "titulo": "Coproducciones",
+        "detalle": "Las fechas que se hacen con otras productoras: el contacto con cada una y lo que se acuerda."
       },
       {
         "titulo": "Cabina",
