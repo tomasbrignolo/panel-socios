@@ -240,22 +240,31 @@ export async function anotarSalud(sb, id, ok, detalle = '', partes = []) {
 }
 
 async function estadoDelPanel(sb, hoy) {
-  const [{ data: tareas }, { data: noches }, { data: propuestas }] = await Promise.all([
+  const [{ data: tareas }, { data: noches }, { data: propuestas }, { data: socios }] = await Promise.all([
     sb.from('tareas').select('id,titulo,responsable_id,fecha_compromiso,estado').in('estado', ['propuesta', 'en_curso']),
     sb.from('noches').select('dia,titulo,formato,estado,line,horarios,ingreso,precios').gte('dia', hoy).order('dia').limit(24),
     sb.from('propuestas').select('tipo,resumen').eq('estado', 'pendiente'),
+    sb.from('socios').select('id,nombre,ficha'),
   ])
-  return { tareas: tareas ?? [], noches: noches ?? [], propuestas: propuestas ?? [] }
+  return { tareas: tareas ?? [], noches: noches ?? [], propuestas: propuestas ?? [], roles: rolesDe(socios ?? []) }
+}
+
+/** Las fichas de la pestaña Socios, en texto: la regla para saber a quién le toca cada tarea. */
+export function rolesDe(socios) {
+  return socios
+    .filter((s) => s.ficha)
+    .map((s) => `- ${s.id} (${s.nombre}) · ${s.ficha.rol}. ${(s.ficha.seOcupa ?? []).map((x) => `${x.titulo}: ${x.detalle}`).join(' ')}`)
+    .join('\n')
 }
 
 // ---------- Claude ----------
 
-const INSTRUCCIONES = `Sos el asistente de Yamandú Audio Club, un bar y audio club de Paraná con cinco socios amigos: Tomás (comunicación), Fabri (operación), Tincho (finanzas), Berni (mantenimiento y bancos) y Agustín (agenda). Tienen un panel donde cargan tareas, fichas de cada fecha y decisiones, pero hablan todo por un grupo de WhatsApp. Vas a leer un tramo de ese grupo y proponer qué debería quedar anotado en el panel.
+const INSTRUCCIONES = `Sos el asistente de Yamandú Audio Club, un bar y audio club de Paraná con cinco socios amigos: Tomás (comunicación, publicidad y atención digital), Fabri (proveedores, sponsors y empleados), Tincho (contabilidad, finanzas y bancos), Berni (mantenimiento y puesta en escena) y Agustín (agenda). Tienen un panel donde cargan tareas, fichas de cada fecha y decisiones, pero hablan todo por un grupo de WhatsApp. Vas a leer un tramo de ese grupo y proponer qué debería quedar anotado en el panel.
 
 Lo que propongas entra solo al panel, sin que nadie lo confirme: los socios no quieren trabajar en dos lugares. Por eso cada propuesta tiene que estar bien fundada, y cuando falta un dato menor elegís la lectura más probable en vez de frenar.
 
 Qué proponer:
-- tarea_nueva: alguien se compromete a hacer algo, o le pide algo concreto a otro. "responsableId" es quien la tiene que hacer. Poné "fecha" solo si quien la va a hacer dijo para cuándo.
+- tarea_nueva: alguien se compromete a hacer algo, o le pide algo concreto a otro. "responsableId" es quien la tiene que hacer: quien se comprometió o a quien se lo pidieron. Si se habla de algo que hay que hacer y nadie lo toma, va a quien tiene ese rol según <roles>; si no entra en ningún rol, no la propongas como tarea. Poné "fecha" solo si quien la va a hacer dijo para cuándo.
 - tarea_cumplida: alguien cuenta que ya hizo algo que figura en las tareas abiertas. Usá el "tareaId" exacto de la lista.
 - dato_fecha: un dato de una noche del calendario (line, horarios, precios, sistema de ingreso, formato, nombre). "nocheDia" en formato AAAA-MM-DD.
 - decision: algo que el grupo acordó. Una idea que alguien tira y nadie responde no es una decisión.
@@ -317,6 +326,7 @@ async function proponer(tramo, panel, hoy, grupo, conAdjuntos) {
   const contenido = [
     `Hoy es ${hoy}.`,
     'Formatos válidos para una fecha: el_muro, club, superclub, mamita, coproduccion, privado, otro. Sistemas de ingreso válidos: lista, ticket, puerta, libre.',
+    panel.roles ? `<roles>\n${panel.roles}\n</roles>` : '',
     `<tareas_abiertas>\n${JSON.stringify(panel.tareas)}\n</tareas_abiertas>`,
     `<proximas_fechas>\n${JSON.stringify(panel.noches)}\n</proximas_fechas>`,
     `<ya_propuesto>\n${JSON.stringify(panel.propuestas)}\n</ya_propuesto>`,

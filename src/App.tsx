@@ -7,6 +7,7 @@ import { Avisos } from './ui/Avisos'
 import { FichaNoche } from './ui/FichaNoche'
 import { Ideas } from './ui/Ideas'
 import { Plata } from './ui/Plata'
+import { Socios } from './ui/Socios'
 import { Inicial, ir } from './ui/comunes'
 import { Fechas, Inicio, Reunion, Tareas } from './ui/pantallas'
 
@@ -177,6 +178,7 @@ export function App() {
     { id: 'fechas', ruta: 'fechas', nombre: 'Fechas' },
     { id: 'reunion', ruta: 'reunion', nombre: 'Reunión', marca: hayReunion ? '•' : undefined },
     { id: 'plata', ruta: 'plata', nombre: 'Finanzas', marca: plataAtrasada || undefined },
+    { id: 'socios', ruta: 'socios', nombre: 'Socios' },
     { id: 'ideas', ruta: 'ideas', nombre: 'Desarrollo', marca: ideasNuevas || undefined },
   ]
   const menu = tableroDe(datos, yo.id).secciones.flatMap((id) => pestanas.filter((p) => p.id === id))
@@ -212,6 +214,7 @@ export function App() {
         {seccion === 'fecha' && parametro && <FichaNoche key={parametro} id={parametro} />}
         {seccion === 'reunion' && <Reunion />}
         {seccion === 'plata' && <Plata />}
+        {seccion === 'socios' && <Socios />}
         {seccion === 'ideas' && <Ideas />}
         {modo === 'local' && (
           <footer className="pie">

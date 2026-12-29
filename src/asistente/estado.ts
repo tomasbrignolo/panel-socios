@@ -49,6 +49,15 @@ export function estadoDelPanel(d: Datos, hoy: string): string {
     for (const r of rutinas) lineas.push(`- [${r.id}] ${nombre(r.responsableId)}: ${r.titulo} · ${R.cadaCuanto(r)}`)
   }
 
+  const conFicha = d.socios.filter((s) => s.ficha)
+  if (conFicha.length) {
+    lineas.push('', 'ROLES DE CADA SOCIO (pestaña Socios). Es la regla para repartir: cada tarea va a quien tiene ese rol')
+    for (const s of conFicha) {
+      const f = s.ficha!
+      lineas.push(`- ${s.nombre} [${s.id}] · ${f.rol}. ${f.seOcupa.map((x) => `${x.titulo}: ${x.detalle}`).join(' ')}${f.cruces.length ? ` Cruces: ${f.cruces.join(' ')}` : ''}`)
+    }
+  }
+
   lineas.push('', `CÓMO VE CADA SOCIO SU PANEL (bloques de Inicio y secciones del menú, en orden). Bloques posibles: ${Object.entries(BLOQUES).map(([k, v]) => `${k} = "${v}"`).join('; ')}`)
   for (const s of d.socios) {
     const t = R.tableroDe(d, s.id)

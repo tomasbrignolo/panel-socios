@@ -368,3 +368,19 @@ fieldset.line legend { padding: 0 6px; font-size: 0.8125rem; color: var(--tenue)
 
 /* Fechas: las noches de un mes, dentro de su desplegable */
 .lista.en-mes { padding: 0 12px 12px; }
+
+/* Socios: la ficha de cada uno con su rol */
+.ficha-socio { margin-top: 18px; padding: 18px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--linea); box-shadow: var(--brillo); }
+.ficha-socio > header { display: flex; align-items: center; gap: 12px; }
+.ficha-socio h2 { font: 700 1.25rem/1.2 var(--titulo); letter-spacing: -0.02em; }
+.ficha-socio h2 small { color: var(--tenue); font: 500 0.8125rem/1 var(--cuerpo); letter-spacing: 0; }
+.ficha-socio .rol { color: var(--amarillo); font-size: 0.9375rem; margin-top: 2px; text-wrap: balance; }
+.ficha-socio .resumen { margin-top: 14px; text-wrap: pretty; }
+.ficha-socio h3 { margin-top: 18px; color: var(--tenue); font: 600 0.75rem/1.2 var(--cuerpo); letter-spacing: 0.06em; text-transform: uppercase; }
+.ficha-socio dl { display: grid; gap: 12px; margin-top: 10px; }
+.ficha-socio dt { font-weight: 700; }
+.ficha-socio dd { color: var(--tenue); margin: 2px 0 0; text-wrap: pretty; }
+.ficha-socio ul { display: grid; gap: 8px; margin-top: 10px; padding: 0; list-style: none; }
+.ficha-socio li { color: var(--tenue); padding-left: 14px; border-left: 2px solid var(--linea); text-wrap: pretty; }
+.ficha-socio > .enlace { margin-top: 16px; }
+.pie-fichas { margin-top: 18px; }

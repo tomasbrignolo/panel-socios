@@ -1,13 +1,14 @@
 import { generarChecklist, generarNoches, nocheVacia, crearTarea, sumarDias } from '../domain/reglas'
 import type { Datos, Noche, PasoPlantilla, Propuesta, Socio, Tarea } from '../domain/types'
+import { FICHAS_DE_EJEMPLO } from './fichas'
 
-export const SOCIOS: Socio[] = [
+export const SOCIOS: Socio[] = ([
   { id: 'tomas', nombre: 'Tomás', area: 'comunicacion', esAdmin: true },
   { id: 'fabri', nombre: 'Fabri', area: 'operacion', esAdmin: false },
   { id: 'tincho', nombre: 'Tincho', area: 'finanzas', esAdmin: false },
   { id: 'berni', nombre: 'Berni', area: 'mantenimiento', esAdmin: false },
   { id: 'agustin', nombre: 'Agustín', area: 'agenda', esAdmin: false },
-]
+] as Socio[]).map((s) => ({ ...s, ficha: FICHAS_DE_EJEMPLO[s.id] ?? null }))
 
 /** Plantilla inicial del checklist por fecha. Los responsables y plazos se ajustan en reunión. */
 export const PLANTILLA: PasoPlantilla[] = [

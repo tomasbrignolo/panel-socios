@@ -984,8 +984,9 @@ export function tableroDe(datos: Datos, socioId: string): Omit<Preferencia, 'id'
   const escuchado = validos<keyof typeof TIPOS_PROPUESTA>(p?.escuchado, TIPOS_PROPUESTA)
   if (secciones.length && !secciones.includes('inicio')) secciones.unshift('inicio')
   if (secciones.length && !secciones.includes('tareas')) secciones.splice(secciones.indexOf('inicio') + 1, 0, 'tareas')
-  // Desarrollo es de todos: queda a mano aunque el socio haya armado su propio menú.
+  // Desarrollo y Socios son de todos: quedan a mano aunque el socio haya armado su propio menú.
   if (secciones.length && !secciones.includes('ideas')) secciones.push('ideas')
+  if (secciones.length && !secciones.includes('socios')) secciones.splice(secciones.indexOf('ideas'), 0, 'socios')
   return {
     inicio: !inicio.length ? INICIO_DE_FABRICA : inicio.includes('pedidos') ? inicio : ['pedidos', ...inicio],
     secciones: secciones.length ? secciones : SECCIONES_DE_FABRICA,

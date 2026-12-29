@@ -9,11 +9,21 @@ export const AREAS: Record<Area, string> = {
   general: 'General',
 }
 
+/** El rol de un socio: de qué se ocupa y dónde se cruza con los demás. Es la regla para repartir tareas. */
+export interface FichaSocio {
+  /** El rol en una línea. */
+  rol: string
+  resumen: string
+  seOcupa: { titulo: string; detalle: string }[]
+  cruces: string[]
+}
+
 export interface Socio {
   id: string
   nombre: string
   area: Area
   esAdmin: boolean
+  ficha?: FichaSocio | null
 }
 
 export type EstadoTarea = 'propuesta' | 'en_curso' | 'hecha' | 'descartada'
@@ -318,7 +328,7 @@ export const BLOQUES = {
 } as const
 export type Bloque = keyof typeof BLOQUES
 
-export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Finanzas', ideas: 'Desarrollo' } as const
+export const SECCIONES = { inicio: 'Inicio', tareas: 'Tareas', fechas: 'Fechas', reunion: 'Reunión', plata: 'Finanzas', socios: 'Socios', ideas: 'Desarrollo' } as const
 export type SeccionPanel = keyof typeof SECCIONES
 
 /** Cómo ve el panel cada socio. Una lista vacía quiere decir "como viene de fábrica". */
