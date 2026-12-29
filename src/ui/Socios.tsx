@@ -27,12 +27,16 @@ export function Socios() {
                 {f && <p className="rol">{f.rol}</p>}
               </div>
             </header>
+            <div className="ficha-acciones">
+            <button className="enlace" onClick={() => ir(`/tareas/${s.id}`)}>
+              {abiertas === 0 ? 'Sin tareas abiertas' : abiertas === 1 ? '1 tarea abierta' : `${abiertas} tareas abiertas`}
+            </button>
             {!f ? (
               <p className="nota">Todavía no tiene su ficha cargada.</p>
             ) : (
-              <>
+              <details>
+                <summary>De qué se ocupa</summary>
                 <p className="resumen">{f.resumen}</p>
-                <h3>De qué se ocupa</h3>
                 <dl>
                   {f.seOcupa.map((x) => (
                     <div key={x.titulo}>
@@ -47,11 +51,9 @@ export function Socios() {
                     <ul>{f.cruces.map((c) => <li key={c}>{c}</li>)}</ul>
                   </>
                 )}
-              </>
+              </details>
             )}
-            <button className="enlace" onClick={() => ir(`/tareas/${s.id}`)}>
-              {abiertas === 0 ? 'Sin tareas abiertas' : abiertas === 1 ? 'Ver su tarea abierta' : `Ver sus ${abiertas} tareas abiertas`}
-            </button>
+            </div>
           </article>
         )
       })}

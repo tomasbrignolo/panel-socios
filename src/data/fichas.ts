@@ -118,7 +118,7 @@ export const FICHAS_DE_EJEMPLO: Record<string, FichaSocio> = {
     ]
   },
   "agustin": {
-    "rol": "Agenda",
+    "rol": "Calendario & Artística",
     "resumen": "Arma el calendario del club: qué pasa cada noche y quién toca.",
     "seOcupa": [
       {
